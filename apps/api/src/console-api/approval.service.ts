@@ -71,7 +71,7 @@ export class ApprovalService {
         return;
       case 'adjustment': {
         const postings = subject.postings as Posting[];
-        const entryId = await this.ledger.postAdjustment(tx, { postings, authorId: initiatorId, justification: String(subject.justification), discrepancyId: subject.discrepancy_id ? String(subject.discrepancy_id) : undefined, reference: subject.reference ? String(subject.reference) : undefined });
+        const entryId = await this.ledger.postAdjustment(tx, { postings, authorId: initiatorId, justification: String(subject.justification), discrepancyId: subject.discrepancy_id ? String(subject.discrepancy_id) : undefined, reference: subject.reference ? String(subject.reference) : undefined, transactionId: subject.transaction_id ? String(subject.transaction_id) : undefined });
         await this.audit.record(tx, { actorId: initiatorId, action: 'adjustment.post', subjectType: 'ledger_entry', subjectId: entryId, next: subject, approvedBy: approverId });
         return;
       }
