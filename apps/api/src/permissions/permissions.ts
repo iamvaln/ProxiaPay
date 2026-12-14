@@ -57,13 +57,18 @@ export const PERMISSIONS = {
   // Client accounts: held only by roles of kind 'client'
   'projects.create_own': 'Create projects for one\'s own client',
   'client.members': 'Manage one\'s own client team',
+  'links.manage': 'Create and manage payment links and project branding',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
 
-/** Permissions that only make sense inside a client: platform roles, Owner included, never hold them. */
-export const CLIENT_ONLY_PERMISSIONS: Permission[] = ['projects.create_own', 'client.members'];
+/**
+ * Permissions that only make sense inside a client: platform roles, Owner included, never hold them.
+ * `links.manage` is one: only a partner makes links and sets a brand, on its own projects, so the
+ * platform reaches them only from a partner's view.
+ */
+export const CLIENT_ONLY_PERMISSIONS: Permission[] = ['projects.create_own', 'client.members', 'links.manage'];
 export const PLATFORM_PERMISSIONS = ALL_PERMISSIONS.filter((p) => !CLIENT_ONLY_PERMISSIONS.includes(p));
 
 /** Permissions whose presence on a role makes changes to that role require a second approver (spec 8.4). */
@@ -117,7 +122,7 @@ export const CLIENT_ROLES: { name: string; description: string; profile: 'owner'
     description: 'Runs a client: its projects, credentials and team.',
     profile: 'owner',
     permissions: ['transactions.read', 'projects.read', 'projects.create_own', 'projects.credentials', 'projects.origins', 'projects.notifications',
-      'treasury.read_balances', 'oversight.export', 'client.members'],
+      'treasury.read_balances', 'oversight.export', 'client.members', 'links.manage'],
   },
   {
     name: 'Client developer',

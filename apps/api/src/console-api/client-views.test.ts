@@ -33,6 +33,10 @@ import type { ConsoleRequest } from './session.guard';
 import { ConsoleTransactionsController } from './transactions.controller';
 import { TreasuryController } from './treasury.controller';
 import { TeamController } from './team.controller';
+import { BrandController } from './brand.controller';
+import { BrandService } from '../payment-links/brand.service';
+import { LinksService } from '../payment-links/links.service';
+import { PaymentLinksController } from './payment-links.controller';
 import { InvitationService } from '../clients/invitation.service';
 
 let t: TestContext;
@@ -44,6 +48,8 @@ const controllers = {
   treasury: () => new TreasuryController(t.db, get(LedgerService), get(TreasuryService), nul, nul, nul, nul, nul),
   home: () => new HomeController(t.db, get(TreasuryService), nul, {} as ConfirmationService, new HomeService(t.db)),
   auth: () => new ConsoleAuthController(t.db, t.app.get<AppConfig>(CONFIG), get(AdminAuthService), get(SettingsService), nul),
+  brand: () => new BrandController(t.db, new BrandService(t.db, get(AuditService))),
+  links: () => new PaymentLinksController(t.db, new LinksService(t.db, { PAYLINK_BASE_URL: 'https://pay.example.com' }, get(AuditService), new BrandService(t.db, get(AuditService)))),
   team: () => new TeamController(t.db, new InvitationService(t.db, t.app.get(CONFIG), get(Mailer), get(AlertService), get(AuditService))),
 };
 
@@ -92,11 +98,21 @@ async function clientOwner(...clientIds: string[]) {
   }
   return a;
 }
-/** A request as the session guard builds it for a client account working in `activeClientId`. */
-async function clientRequest(admin: { id: string; email: string }, activeClientId: string, auth?: Authorisation): Promise<ConsoleRequest> {
+/** A platform account (the Owner role, unscoped) attached as owner of each client: in a partner's view it is that partner's owner, nothing more. */
+async function platformPartner(...clientIds: string[]) {
+  const a = await t.admin();
+  const role = await t.db.selectFrom('role').select('id').where('name', '=', 'Client owner').executeTakeFirstOrThrow();
+  for (const clientId of clientIds) {
+    const m = await t.db.insertInto('client_membership').values({ administrator_id: a.id, client_id: clientId, status: 'active', accepted_at: new Date() }).returning('id').executeTakeFirstOrThrow();
+    await t.db.insertInto('role_assignment').values({ administrator_id: a.id, role_id: role.id, scope_type: 'client', membership_id: m.id }).execute();
+  }
+  return { ...a, accountKind: 'platform' as const };
+}
+/** A request as the session guard builds it for an account working in `activeClientId`: a client account, or a platform account in that partner's view. */
+async function clientRequest(admin: { id: string; email: string; accountKind?: 'platform' | 'client' }, activeClientId: string, auth?: Authorisation): Promise<ConsoleRequest> {
   return {
-    principal: { sessionId: '00000000-0000-0000-0000-00000000005e', administratorId: admin.id, name: 'Test Admin', email: admin.email, language: 'en', timezone: 'UTC', secondFactorComplete: true, kind: 'client', activeClientId },
-    auth: auth ?? await new AuthorisationService(t.db).load(admin.id, activeClientId),
+    principal: { sessionId: '00000000-0000-0000-0000-00000000005e', administratorId: admin.id, name: 'Test Admin', email: admin.email, language: 'en', timezone: 'UTC', secondFactorComplete: true, kind: 'client', accountKind: admin.accountKind ?? 'client', activeClientId },
+    auth: auth ?? await new AuthorisationService(t.db).load(admin.id, activeClientId, 'client'),
     clientAddress: '127.0.0.1', clientDescription: 'vitest',
   } as unknown as ConsoleRequest;
 }
@@ -245,12 +261,20 @@ describe('client views', () => {
     const txn = await succeededCollection(project, 'order-1');
     await t.db.insertInto('project_origin').values({ project_id: project.id, cidr: '10.0.0.0/8', description: 'office', created_by: project.adminId }).execute();
     await t.db.insertInto('origin_refusal').values({ project_id: project.id, credential_key: project.key, origin_address: '192.168.1.1' }).execute();
+    // A link with one payment on it, so the read carries its counts and not an empty shell.
+    const link = await controllers.links().create(project.id, { title: 'Invoice 42', currency: 'XAF', amount_type: 'fixed', amount: 1000, route_ids: [(await momo()).route] }, await clientRequest(owner, acme.id));
+    await t.db.updateTable('transaction').set({ payment_link_id: link.id }).where('id', '=', txn.id).execute();
+    expect((await controllers.links().detail(project.id, link.id, await clientRequest(owner, acme.id))).payments).toMatchObject({ count: 1, succeeded: 1, total_collected: 1000 });
 
-    const ownerAuth = await new AuthorisationService(t.db).load(owner.id, acme.id);
+    const ownerAuth = await new AuthorisationService(t.db).load(owner.id, acme.id, 'client');
     // Shaping does not rest on what the client holds: a client principal with every permission gets the client shapes too.
     const everything = new Authorisation(owner.id, ALL_PERMISSIONS.map((permission) => ({ permission: permission as Permission, scopeType: 'projects', projectIds: [project.id], providerAccountIds: [] })), acme.id, true);
-    for (const auth of [ownerAuth, everything]) {
-      const req = await clientRequest(owner, acme.id, auth);
+    // A platform account holding Owner, working in Acme's view: the shapes are the client's, never the platform's.
+    const valentine = await platformPartner(acme.id);
+    const valentineAuth = await new AuthorisationService(t.db).load(valentine.id, acme.id, 'client');
+    expect(valentineAuth.isClient).toBe(true);
+    for (const [who, auth] of [[owner, ownerAuth], [owner, everything], [valentine, valentineAuth]] as const) {
+      const req = await clientRequest(who, acme.id, auth);
       const calls: Record<string, () => Promise<unknown>> = {
         'GET console/auth/me': () => controllers.auth().me(req),
         'GET console/auth/sessions': () => controllers.auth().sessions(req),
@@ -264,6 +288,10 @@ describe('client views', () => {
         'GET console/projects/:id': () => controllers.projects().detail(project.id, req),
         'GET console/projects/:id/origin-refusals': () => controllers.projects().originRefusals(project.id, {}, req),
         'GET console/projects/:id/deliveries': () => controllers.projects().deliveries(project.id, {}, req),
+        'GET console/projects/:id/brand': () => controllers.brand().get(project.id, req),
+        'GET console/projects/:id/payment-links': () => controllers.links().list(project.id, req),
+        'GET console/projects/:id/payment-links/routes': () => controllers.links().routes(project.id, req),
+        'GET console/projects/:id/payment-links/:lid': () => controllers.links().detail(project.id, link.id, req),
         'GET console/treasury/balances': () => controllers.treasury().balances(req),
         'GET console/treasury/project/:projectId/accounts': () => controllers.treasury().projectAccounts(project.id, req),
         'GET console/team': () => controllers.team().list(req),
@@ -278,6 +306,10 @@ describe('client views', () => {
         if (Array.isArray((res as { data?: unknown }).data)) expect((res as { data: unknown[] }).data.length, key).toBeGreaterThan(0);
         else expect(JSON.stringify(res).length, key).toBeGreaterThan(20);
       }
+      // The routes a link can use reach a client as these fields only: the method by name, its limits, the currency's decimals.
+      const { routes } = (await calls['GET console/projects/:id/payment-links/routes']!()) as { routes: object[] };
+      expect(routes.length).toBeGreaterThan(0);
+      for (const r of routes) expect(Object.keys(r).sort()).toEqual(['country', 'currency', 'exponent', 'id', 'maximum_amount', 'minimum_amount', 'payment_method', 'payment_method_name']);
       // The project's ledger accounts reach a client as their kind and currency only.
       const { accounts } = (await calls['GET console/treasury/project/:projectId/accounts']!()) as { accounts: object[] };
       expect(accounts.length).toBeGreaterThan(0);

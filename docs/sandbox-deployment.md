@@ -168,6 +168,46 @@ authenticator. Each such sign-in is recorded in the authentication history as
 "second factor waived on the sandbox". One-time codes for sensitive operations are
 unaffected. The API refuses to start with the switch set in production.
 
+## Payment links on the sandbox
+
+Migration `0005_payment_links.sql` runs with the next deploy. Two settings in `.env.sandbox`:
+
+- `PAYLINK_DOMAIN=sandbox-paylink.proxia-digital.com` is read by Compose and gives the
+  two extra routers their host.
+- `PAYLINK_BASE_URL=https://sandbox-paylink.proxia-digital.com` is read by the api; a
+  link's address is `<PAYLINK_BASE_URL>/<code>`.
+
+Both must be in `.env.sandbox` before this release is deployed; without `PAYLINK_DOMAIN`
+Compose stops with "PAYLINK_DOMAIN is required".
+
+The DNS record `sandbox-paylink.proxia-digital.com` already exists (a plain A record to
+the VPS, like `sandbox.pay`). That host serves the payment page and `/pay-api` only:
+`proxiapay-sandbox-payapi` sends `/pay-api` to the api, `proxiapay-sandbox-paylink` sends the
+rest to the console container's port 8080, which sends the page's CSP
+(`default-src 'self'; … font-src 'self'; …`, full text in `apps/console/nginx.conf`) and logs no
+access. The console host never serves `/pay-api` nor the page. Tokens travel in `/pay-api`
+paths: see "Access logs" in `docs/production-deployment.md`.
+
+## House partner
+
+ProxiaPay's own projects (MonJeton and the others) belong to a partner of their own,
+"Proxia Digital", so links and brands go through a partner like everyone else's. One
+command, run once per environment by the controller with Valentine's approval, creates
+that partner (no owner invitation is sent), attaches the listed projects and makes the
+named platform account an active owner of it:
+
+```sh
+docker compose --env-file .env.sandbox -f docker-compose.deploy.yml run --rm -T migrate \
+  node dist/cli/house-partner.js --name "Proxia Digital" \
+  --owner-email <platform administrator email> --projects <code,code,…>
+```
+
+It is one transaction by the console's own rules, and idempotent: a second run prints
+`nothing to do`. A project that already belongs to another client is refused and nothing
+is kept. The audit trail carries `client.create`, `project.attach_client` and
+`client.attach_self`, with the owner account as actor. Project codes are the ones shown on
+the Projects page.
+
 ## Client accounts on the sandbox
 
 Two settings in `.env.sandbox` serve client accounts (`docs/client-onboarding.md`):

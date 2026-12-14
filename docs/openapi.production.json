@@ -1078,7 +1078,12 @@
                   "CONFIRMATION_REQUIRED",
                   "CONFIRMATION_INVALID",
                   "APPROVAL_REQUIRED",
-                  "RULE_VIOLATION"
+                  "RULE_VIOLATION",
+                  "LINK_UNAVAILABLE",
+                  "LINK_PAYMENT_IN_PROGRESS",
+                  "LINK_PAYMENT_BEING_CHECKED",
+                  "RECEIPT_NOT_READY",
+                  "RECEIPT_LIMIT_REACHED"
                 ]
               },
               "message": {
@@ -1283,6 +1288,17 @@
               "OUTCOME_UNDETERMINED",
               null
             ]
+          },
+          "payment_link": {
+            "type": "object",
+            "nullable": true,
+            "description": "The payment link the payer paid through; null for a payment the project made itself. Optional: older payloads omit it.",
+            "properties": {
+              "code": {
+                "type": "string",
+                "example": "x7Kp2mQ9aZ"
+              }
+            }
           },
           "metadata": {
             "type": "object",
