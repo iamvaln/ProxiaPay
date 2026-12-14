@@ -364,6 +364,87 @@ fresh production database that costs nothing. Remember it for the day a similar
 migration meets a live ledger: such indexes should be built `CONCURRENTLY`
 (outside the migration's transaction) instead.
 
+## Migration 0004 and client accounts
+
+`0004` adds the `client` and `client_membership` tables, `project.client_id`,
+`administrator.kind`, the membership on role assignments, the `client` scope type,
+the session's active client and the invitation tokens. It also creates the roles
+`Client owner`, `Client developer` and `Client finance` and the permissions
+`projects.create_own`, `client.members` and `admin.clients`. Production never
+re-runs `seed`, so the migration is what puts them there. Nothing is backfilled:
+existing accounts and projects stay platform-side. `proxiapay_app` gets its grants
+on the new tables the next time `migrate` runs.
+
+The migration gives `admin.clients` to the `Owner` role, which is who creates
+clients; it is a sensitive permission, so granting it to anyone else needs a second
+approver. Check that `PUBLIC_BASE_URL` is set in `.env.production`:
+invitation links are built from it.
+
+**`SANDBOX_AUTO_ENTITLE` must never be set in production.** The API refuses to
+start with it, like `SANDBOX_ANY_SECOND_FACTOR`. In production a project created by
+a client has no routes; an informational alert says it is waiting, and Valentine
+opens its routes by hand (`docs/client-onboarding.md`).
+
+## Migration 0005 and payment links
+
+`0005_payment_links.sql` adds the payment link tables, the brand assets, the
+project's brand and `transaction.payment_link_id`. It is additive. `proxiapay_app`
+gets its grants on the new tables the next time `migrate` runs.
+
+Two settings in `.env.production`: `PAYLINK_DOMAIN=paylink.proxia-digital.com`
+(read by Compose, for the routers) and `PAYLINK_BASE_URL=https://paylink.proxia-digital.com`
+(read by the api: a link's address is `<PAYLINK_BASE_URL>/<code>`; unset, the console
+cannot create links).
+
+**Before deploying this release**, `.env.production` must define both `PAYLINK_DOMAIN` and
+`PAYLINK_BASE_URL`: without `PAYLINK_DOMAIN` Compose stops with "PAYLINK_DOMAIN is required".
+
+**DNS.** `paylink.proxia-digital.com` (production) and `sandbox-paylink.proxia-digital.com`
+(sandbox) are plain A records to the VPS, already created. Like `pay.`, they must stay
+off Cloudflare's proxy while `CERT_RESOLVER=le`; behind it, switch to `le-dns`.
+
+**Routing.** `paylink.proxia-digital.com` is its own host, never the console's:
+
+- `/pay-api` → `api` (router `proxiapay-payapi`, priority 100). `pay.proxia-digital.com`
+  gains no `/pay-api`, and the paylink host reaches no other prefix of the api.
+- everything else → the `console` container's second listener, port 8080 (router
+  `proxiapay-paylink`, priority 1), which serves `pay.html` and the assets, answers 404
+  for `/v1`, `/console`, `/providers`, `/docs` and `/healthz`, and never serves the console.
+  A separate port rather than a header: nothing on the console host can reach it.
+
+That listener sends `Content-Security-Policy: default-src 'self'; img-src 'self' data:;
+style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors
+'none'; base-uri 'none'; form-action 'self'`, `Referrer-Policy: no-referrer` and
+`X-Content-Type-Options: nosniff`. The page has no inline script or style and its fonts
+are self-hosted; keep it so, or the browser blocks it.
+
+**Access logs.** The payer's token travels in URL paths (`/pay-api/v1/payments/<token>/…`),
+and whoever holds it can act on that payment. nginx's access log is off on the paylink
+listener, and the api writes no request-path log (it logs errors and start-up only). This repository configures no
+Traefik access log, but the shared Traefik is not in this repository: if it writes access
+logs, the `proxiapay-payapi` and `proxiapay-paylink` routers (and the sandbox's) must be
+excluded from them or the logged path must be dropped. Check before the first link is shared.
+
+## House partner
+
+ProxiaPay's own projects (MonJeton and the others) belong to a partner of their own,
+"Proxia Digital", so links and brands go through a partner like everyone else's. One
+command, run once per environment by the controller with Valentine's approval, creates
+that partner (no owner invitation is sent), attaches the listed projects and makes the
+named platform account an active owner of it:
+
+```sh
+docker compose --env-file .env.production -f docker-compose.deploy.yml -f docker-compose.production.yml run --rm -T migrate \
+  node dist/cli/house-partner.js --name "Proxia Digital" \
+  --owner-email <platform administrator email> --projects <code,code,…>
+```
+
+It is one transaction by the console's own rules, and idempotent: a second run prints
+`nothing to do`. A project that already belongs to another client is refused and nothing
+is kept. The audit trail carries `client.create`, `project.attach_client` and
+`client.attach_self`, with the owner account as actor. Project codes are the ones shown on
+the Projects page.
+
 ## Activating a new country
 
 Production opens with Cameroon only. The seed inserts the whole catalogue and

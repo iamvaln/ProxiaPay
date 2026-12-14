@@ -32,11 +32,13 @@ export interface Administrator {
   created_at: Generated<Timestamp>;
   email: string;
   id: Generated<string>;
+  kind: Generated<string>;
   language: Generated<string>;
+  last_client_id: string | null;
   last_sign_in_at: Timestamp | null;
   locked_until: Timestamp | null;
   name: string;
-  password_hash: string;
+  password_hash: string | null;
   status: Generated<string>;
   timezone: Generated<string>;
   totp_enrolled_at: Timestamp | null;
@@ -45,6 +47,7 @@ export interface Administrator {
 }
 
 export interface AdminSession {
+  active_client_id: string | null;
   administrator_id: string;
   client_description: Generated<string>;
   expires_at: Timestamp;
@@ -167,6 +170,15 @@ export interface AuthenticationEvent {
   reason: Generated<string>;
 }
 
+export interface BrandAsset {
+  bytes: Buffer;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  project_id: string;
+  sha256: string;
+}
+
 export interface Cashout {
   amount: Int8;
   approved_by: string | null;
@@ -193,6 +205,27 @@ export interface CircuitBreaker {
   state: Generated<string>;
   updated_at: Generated<Timestamp>;
   window_started_at: Timestamp | null;
+}
+
+export interface Client {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  id: Generated<string>;
+  name: string;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ClientMembership {
+  accepted_at: Timestamp | null;
+  administrator_id: string;
+  client_id: string;
+  created_at: Generated<Timestamp>;
+  disabled_by_client: Generated<boolean>;
+  id: Generated<string>;
+  invited_by: string | null;
+  invited_name: string | null;
+  status: string;
 }
 
 export interface Country {
@@ -334,6 +367,16 @@ export interface FloatTransfer {
   status: Generated<string>;
 }
 
+export interface Invitation {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  membership_id: string;
+  sets_password: boolean;
+  token_hash: Buffer;
+  used_at: Timestamp | null;
+}
+
 export interface Job {
   attempts: Generated<number>;
   created_at: Generated<Timestamp>;
@@ -441,6 +484,46 @@ export interface OriginRefusal {
   project_id: string | null;
 }
 
+export interface PaymentLink {
+  amount: Int8 | null;
+  amount_type: string;
+  code: string;
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  currency_code: string;
+  description: string | null;
+  expires_at: Timestamp | null;
+  id: Generated<string>;
+  logo_asset_id: string | null;
+  minimum_amount: Generated<Int8>;
+  primary_color: string;
+  project_id: string;
+  secondary_color: string | null;
+  single_use: Generated<boolean>;
+  status: Generated<string>;
+  title: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface PaymentLinkPayment {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  link_id: string;
+  preview_id: string;
+  receipt_sent_at: Timestamp | null;
+  receipt_sent_to: string | null;
+  receipts_sent: Generated<number>;
+  token_hash: Buffer;
+  transaction_id: string | null;
+}
+
+export interface PaymentLinkRoute {
+  id: Generated<string>;
+  link_id: string;
+  route_id: string;
+}
+
 export interface PaymentMethod {
   code: string;
   created_at: Generated<Timestamp>;
@@ -492,12 +575,21 @@ export interface Preview {
 }
 
 export interface Project {
+  client_id: string | null;
   code: string;
   created_at: Generated<Timestamp>;
   created_by: string | null;
   id: Generated<string>;
   name: string;
   status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ProjectBrand {
+  logo_asset_id: string | null;
+  primary_color: string;
+  project_id: string;
+  secondary_color: string | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -638,6 +730,7 @@ export interface Role {
   created_at: Generated<Timestamp>;
   description: Generated<string>;
   id: Generated<string>;
+  kind: Generated<string>;
   name: string;
   seeded: Generated<boolean>;
 }
@@ -647,6 +740,7 @@ export interface RoleAssignment {
   created_at: Generated<Timestamp>;
   granted_by: string | null;
   id: Generated<string>;
+  membership_id: string | null;
   role_id: string;
   scope_type: string;
 }
@@ -668,6 +762,7 @@ export interface Route {
   currency_code: string;
   direction: string;
   id: Generated<string>;
+  payer_instructions: Json | null;
   payment_method_code: string;
 }
 
@@ -772,6 +867,7 @@ export interface Transaction {
   next_status_check_at: Timestamp | null;
   original_transaction_id: string | null;
   payer_action: string;
+  payment_link_id: string | null;
   platform_fee: Int8;
   platform_fee_bearer: string;
   preview_id: string;
@@ -841,8 +937,11 @@ export interface DB {
   approval_request: ApprovalRequest;
   audit_record: AuditRecord;
   authentication_event: AuthenticationEvent;
+  brand_asset: BrandAsset;
   cashout: Cashout;
   circuit_breaker: CircuitBreaker;
+  client: Client;
+  client_membership: ClientMembership;
   country: Country;
   country_currency: CountryCurrency;
   currency: Currency;
@@ -854,6 +953,7 @@ export interface DB {
   export_record: ExportRecord;
   float_threshold: FloatThreshold;
   float_transfer: FloatTransfer;
+  invitation: Invitation;
   job: Job;
   ledger_account: LedgerAccount;
   ledger_checkpoint: LedgerCheckpoint;
@@ -863,10 +963,14 @@ export interface DB {
   notification_delivery_attempt: NotificationDeliveryAttempt;
   operation_confirmation: OperationConfirmation;
   origin_refusal: OriginRefusal;
+  payment_link: PaymentLink;
+  payment_link_payment: PaymentLinkPayment;
+  payment_link_route: PaymentLinkRoute;
   payment_method: PaymentMethod;
   platform_setting: PlatformSetting;
   preview: Preview;
   project: Project;
+  project_brand: ProjectBrand;
   project_credential: ProjectCredential;
   project_notification_endpoint: ProjectNotificationEndpoint;
   project_origin: ProjectOrigin;

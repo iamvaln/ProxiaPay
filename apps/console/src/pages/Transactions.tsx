@@ -19,7 +19,7 @@ type Txn = Record<string, any>;
 type Tr = (k: string, v?: Record<string, string | number>) => string;
 
 /** Columns, summary, actions and filters of the transaction list; the Transactions page and a project's activity both use it. */
-export function transactionList({ t, has, ref, reload, currency, project }: { t: Tr; has: (p: string) => boolean; ref: Reference; reload: () => void; currency?: string; project?: boolean }): Pick<DataTableProps<Txn>, 'columns' | 'filters' | 'actions' | 'summary' | 'rowKey' | 'defaultSort' | 'defaultOrder' | 'empty'> {
+export function transactionList({ t, has, ref, reload, currency, project, client }: { t: Tr; has: (p: string) => boolean; ref: Reference; reload: () => void; currency?: string; project?: boolean; client?: boolean }): Pick<DataTableProps<Txn>, 'columns' | 'filters' | 'actions' | 'summary' | 'rowKey' | 'defaultSort' | 'defaultOrder' | 'empty'> {
   const columns: Column<Txn>[] = [
     { key: 'reference', label: t('col.reference'), mono: true, render: (r) => <Link to={`/transactions/${r.reference}`}>{r.reference}</Link> },
     ...(project ? [] : [{ key: 'project', label: t('col.project'), render: (r: Txn) => r.project_name }]),
@@ -54,7 +54,8 @@ export function transactionList({ t, has, ref, reload, currency, project }: { t:
       { label: t('l.received'), value: r.settled_amount == null ? <span className="muted">—</span> : <Amount minor={r.settled_amount} currency={r.currency_code} /> },
       { label: t('l.fees'), value: <span><Amount minor={r.processing_fee} currency={r.currency_code} /> <span className="small muted">({r.processing_fee_bearer})</span> + <Amount minor={r.platform_fee} currency={r.currency_code} /> <span className="small muted">({r.platform_fee_bearer})</span></span> },
       { label: t('l.payer'), value: r.msisdn_masked },
-      { label: t('l.provider_reference'), value: <span className="mono">{r.provider_reference ?? '—'}</span> },
+      // The provider is ProxiaPay's own business: a client is never shown one.
+      ...(client ? [] : [{ label: t('l.provider_reference'), value: <span className="mono">{r.provider_reference ?? '—'}</span> }]),
       { label: t('l.operator_reference'), value: <span className="mono">{r.operator_reference ?? '—'}</span> },
       { label: t('l.terminal'), value: r.terminal_at ? <When value={r.terminal_at} /> : <span className="muted">—</span> },
       { label: t('l.failure_reason'), value: r.failure_reason ?? '—' },
@@ -63,6 +64,10 @@ export function transactionList({ t, has, ref, reload, currency, project }: { t:
   );
   return { columns, filters, actions, summary, rowKey: (r) => r.id, defaultSort: 'created', defaultOrder: 'desc', empty: { none: t('l.txn_none'), why: t('l.txn_why') } };
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The payment link a list is narrowed to (from a link's "View payments"); anything but an id is dropped. */
+export const readPaymentLink = (params: URLSearchParams): string | undefined => { const v = params.get('payment_link') ?? ''; return UUID.test(v) ? v : undefined; };
 
 /** The page's range params from the URL; a value the browser or server could not read is dropped, never thrown on. */
 export function readRange(params: URLSearchParams): Record<string, string> {
@@ -76,13 +81,13 @@ export const transactionFetch = (fixedProject?: string, range: Record<string, st
 /** The transaction list wherever it appears. `fixedProject` narrows it to one project and drops that chip; `prefix` keeps its URL params apart from a page's other lists. */
 export function TransactionTable({ fixedProject, prefix = '', range = {}, onClearFilters }: { fixedProject?: string; prefix?: string; range?: Record<string, string>; onClearFilters?: () => void }) {
   const t = useT();
-  const { has } = useSession();
+  const { has, me } = useSession();
   const ref = useReference();
   const [rev, reload] = useReload();
   const [params] = useSearchParams();
   const currency = cleanCurrency(params.get(`${prefix}currency`), ref.currencies);
   if (!ref.ready) return <p className="muted">{t('common.loading')}</p>;
-  const cfg = transactionList({ t, has, ref, reload, currency, project: !!fixedProject });
+  const cfg = transactionList({ t, has, ref, reload, currency, project: !!fixedProject, client: me?.kind === 'client' });
   const extra = { ...range, ...(fixedProject ? { project: fixedProject } : {}) };
   return (
     <>
@@ -98,6 +103,7 @@ export function TransactionsPage() {
   const { has } = useSession();
   const [params, setParams] = useSearchParams();
   const range = readRange(params);
+  const paymentLink = readPaymentLink(params);
   const apply = (form: HTMLFormElement) => {
     const data = new FormData(form);
     setParams((prev) => {
@@ -108,7 +114,7 @@ export function TransactionsPage() {
     });
   };
   // The server takes instants; the browser's datetime-local is the administrator's own clock.
-  const sent = { ...range, ...(range.created_after ? { created_after: new Date(range.created_after).toISOString() } : {}), ...(range.created_before ? { created_before: new Date(range.created_before).toISOString() } : {}) };
+  const sent = { ...range, ...(paymentLink ? { payment_link: paymentLink } : {}), ...(range.created_after ? { created_after: new Date(range.created_after).toISOString() } : {}), ...(range.created_before ? { created_before: new Date(range.created_before).toISOString() } : {}) };
   const exportCsv = async (e: React.MouseEvent) => {
     e.preventDefault();
     const state = readTableState(params, '', { sort: 'created', order: 'desc', filterKeys: FILTER_KEYS });
@@ -128,7 +134,10 @@ export function TransactionsPage() {
         <label className="small">{t('l.amount_max')} <input type="number" name="amount_max" style={{ width: 110 }} defaultValue={range.amount_max ?? ''} /></label>
         <button>{t('l.apply')}</button>
       </form>
-      <TransactionTable range={sent} onClearFilters={() => setParams((prev) => { const next = new URLSearchParams(prev); for (const k of RANGE) next.delete(k); return next; })} />
+      {paymentLink && (
+        <p className="row"><Tag family="tag">{t('pl.filter_chip', { id: paymentLink.slice(0, 8) })}</Tag> <a href="#all" onClick={(e) => { e.preventDefault(); setParams((prev) => { const next = new URLSearchParams(prev); next.delete('payment_link'); next.delete('page'); return next; }); }}>{t('pl.filter_clear')}</a></p>
+      )}
+      <TransactionTable range={sent} onClearFilters={() => setParams((prev) => { const next = new URLSearchParams(prev); for (const k of [...RANGE, 'payment_link']) next.delete(k); return next; })} />
     </>
   );
 }

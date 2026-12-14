@@ -9,7 +9,7 @@ import { ConfirmationService } from '../admin-auth/confirmation.service';
 import { AlertService } from '../alerts/alert.service';
 import { HealthService } from '../alerts/health.service';
 import { AuditService } from '../audit/audit.service';
-import { PERMISSIONS } from '../permissions/permissions';
+import { CLIENT_ONLY_PERMISSIONS, PERMISSIONS } from '../permissions/permissions';
 import { pageQuerySchema, paginate, prefixPattern } from './pagination';
 import { confirmationSchema, withConfirmation } from './confirmed-operation';
 import { ExportService } from './export.service';
@@ -237,8 +237,8 @@ export class OversightController {
   @Get('administrators')
   @RequirePermission('admin.administrators')
   async administrators() {
-    const admins = await this.db.selectFrom('administrator').select(['id', 'name', 'email', 'status', 'language', 'timezone', 'last_sign_in_at', 'totp_enrolled_at', 'locked_until', 'created_at']).orderBy('name').execute();
-    const assignments = await this.db.selectFrom('role_assignment as ra').innerJoin('role as r', 'r.id', 'ra.role_id').select(['ra.id', 'ra.administrator_id', 'ra.role_id', 'r.name as role_name', 'ra.scope_type']).execute();
+    const admins = await this.db.selectFrom('administrator').select(['id', 'name', 'email', 'kind', 'status', 'language', 'timezone', 'last_sign_in_at', 'totp_enrolled_at', 'locked_until', 'created_at']).orderBy('name').execute();
+    const assignments = await this.db.selectFrom('role_assignment as ra').innerJoin('role as r', 'r.id', 'ra.role_id').select(['ra.id', 'ra.administrator_id', 'ra.role_id', 'r.name as role_name', 'ra.scope_type', 'ra.membership_id']).execute();
     const scopes = await this.db.selectFrom('role_assignment_scope').selectAll().execute();
     return { administrators: admins.map((a) => ({ ...a, assignments: assignments.filter((x) => x.administrator_id === a.id).map((x) => ({ ...x, scopes: scopes.filter((s) => s.assignment_id === x.id) })) })) };
   }
@@ -265,6 +265,8 @@ export class OversightController {
   async patchAdministrator(@Param('id') id: string, @Body() body: unknown, @Req() req: ConsoleRequest) {
     const { confirmation, ...patch } = parseBody(adminPatch, body);
     if (id === req.principal.administratorId && patch.status) throw new PlatformError('PERMISSION_DENIED', 'An administrator cannot alter their own status.');
+    // A client account's status keeps the client's owner rule, which only the Clients page applies.
+    if (patch.status && (await this.db.selectFrom('administrator').select('kind').where('id', '=', id).executeTakeFirst())?.kind === 'client') throw new PlatformError('PERMISSION_DENIED', 'Client accounts are managed from Oversight → Clients.');
     await withConfirmation(this.db, this.confirmations, req.principal, 'administrator.amend', { id, ...patch }, confirmation, async (tx, c) => {
       const prior = await tx.selectFrom('administrator').select(['name', 'status']).where('id', '=', id).executeTakeFirstOrThrow();
       await tx.updateTable('administrator').set(patch).where('id', '=', id).execute();
@@ -286,7 +288,8 @@ export class OversightController {
   @Get('roles')
   @RequirePermission('admin.roles')
   async roleList() {
-    return { roles: await this.roles.list(), permissions: PERMISSIONS };
+    // The editor offers client-only permissions on a client role alone: a platform role cannot hold them.
+    return { roles: await this.roles.list(), permissions: PERMISSIONS, client_only_permissions: CLIENT_ONLY_PERMISSIONS };
   }
 
   @Post('roles/impact')
