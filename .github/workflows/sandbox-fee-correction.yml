@@ -1,0 +1,111 @@
+name: sandbox fee correction
+
+# Runs the pre-fix payout fee correction (apps/api/src/cli/fee-correction.ts)
+# on the sandbox, from the Actions tab, so nobody needs an SSH session for it.
+#
+# Dry run by default: it prints each payout and its correction and writes
+# nothing. "apply" queues one adjustment request per payout; it posts nothing to
+# the ledger. A second sandbox administrator, other than the initiator, approves
+# each request in the console under Approvals.
+#
+# Dispatch it on `develop`: the VPS_* secrets live in the `sandbox` environment,
+# which only `develop` can read.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run prints the plan and writes nothing; apply queues the requests for a second approver'
+        type: choice
+        options: [dry-run, apply]
+        default: dry-run
+      initiator:
+        description: 'Email of the sandbox administrator who queues the requests'
+        type: string
+        required: true
+      expect_total:
+        description: 'Total over-booking expected, in XAF; apply refuses any other total'
+        type: string
+        default: '24'
+      before:
+        description: 'Only payouts settled before this time (UTC)'
+        type: string
+        default: '2026-10-06T14:26:47Z'
+      float_account:
+        description: 'Ledger id of the disbursement float to correct'
+        type: string
+        default: 'b5877568-48bf-4963-86d6-daedaa2efe81'
+
+# Shares the deploy's group so it never runs in the middle of a deploy. A deploy
+# that starts meanwhile cancels it; the apply step is one transaction, so a
+# cancelled run queues all of its requests or none.
+concurrency:
+  group: sandbox
+  cancel-in-progress: false
+
+permissions: { contents: read }
+
+jobs:
+  correct:
+    runs-on: ubuntu-latest
+    environment: sandbox
+    steps:
+      # The inputs reach a remote shell, so each is checked against a strict
+      # shape here, before anything connects.
+      - name: Check the inputs
+        env:
+          MODE: ${{ inputs.mode }}
+          INITIATOR: ${{ inputs.initiator }}
+          EXPECT_TOTAL: ${{ inputs.expect_total }}
+          BEFORE: ${{ inputs.before }}
+          FLOAT_ACCOUNT: ${{ inputs.float_account }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF_NAME" = develop ] || fail "Dispatch this on develop; the sandbox secrets are only readable there."
+          [[ "$MODE" =~ ^(dry-run|apply)$ ]] || fail "mode must be dry-run or apply"
+          [[ "$INITIATOR" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || fail "initiator must be an email address"
+          [[ "$EXPECT_TOTAL" =~ ^[0-9]+$ ]] || fail "expect_total must be a whole number"
+          [[ "$BEFORE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || fail "before must look like 2026-10-06T14:26:47Z"
+          [[ "$FLOAT_ACCOUNT" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || fail "float_account must be a ledger account id"
+
+      - name: Run the correction over SSH
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          envs: MODE,INITIATOR,EXPECT_TOTAL,BEFORE,FLOAT_ACCOUNT
+          script: |
+            set -euo pipefail
+            cd "$HOME/proxiapay-sandbox"
+
+            # The same guard as the deploy: confirm Compose means the sandbox
+            # stack before running anything against it.
+            if ! CONFIG=$(docker compose --env-file .env.sandbox -f docker-compose.deploy.yml config --format json); then
+              echo "STOP: compose config failed; check .env.sandbox."
+              exit 1
+            fi
+            PROJECT=$(printf '%s\n' "$CONFIG" | sed -n 's/.*"name": *"\([^"]*\)".*/\1/p' | head -1)
+            if [ "$PROJECT" != "proxiapay-sandbox" ]; then
+              echo "STOP: Compose reports the project '$PROJECT', not 'proxiapay-sandbox'."
+              exit 1
+            fi
+
+            APPLY=""
+            if [ "$MODE" = "apply" ]; then APPLY="--apply"; fi
+            echo "Running the fee correction ($MODE) on $PROJECT"
+            # Uses the api image already deployed from develop; pulls nothing.
+            docker compose --env-file .env.sandbox -f docker-compose.deploy.yml run --rm -T migrate \
+              node dist/cli/fee-correction.js \
+                --float-account "$FLOAT_ACCOUNT" \
+                --before "$BEFORE" \
+                --initiator "$INITIATOR" \
+                --expect-total "$EXPECT_TOTAL" \
+                $APPLY
+        env:
+          MODE: ${{ inputs.mode }}
+          INITIATOR: ${{ inputs.initiator }}
+          EXPECT_TOTAL: ${{ inputs.expect_total }}
+          BEFORE: ${{ inputs.before }}
+          FLOAT_ACCOUNT: ${{ inputs.float_account }}
