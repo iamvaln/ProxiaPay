@@ -43,14 +43,14 @@ export class AdminAuthService {
     @Inject(CONFIG) private readonly config: Pick<AppConfig, 'SANDBOX_ANY_SECOND_FACTOR'>,
   ) {}
 
-  async createAdministrator(exec: Executor, input: { name: string; email: string; password: string; language?: 'en' | 'fr'; createdBy?: string | null }): Promise<{ id: string }> {
+  async createAdministrator(exec: Executor, input: { name: string; email: string; password: string; language?: 'en' | 'fr'; createdBy?: string | null; context?: Record<string, unknown> }): Promise<{ id: string }> {
     assertPasswordStrength(input.password);
     const row = await exec
       .insertInto('administrator')
       .values({ name: input.name, email: input.email.trim().toLowerCase(), password_hash: await CryptoService.hashSecret(input.password), language: input.language ?? 'en' })
       .returning('id')
       .executeTakeFirstOrThrow();
-    await this.audit.record(exec, { actorId: input.createdBy ?? null, action: 'administrator.create', subjectType: 'administrator', subjectId: row.id, next: { name: input.name, email: input.email } });
+    await this.audit.record(exec, { actorId: input.createdBy ?? null, action: 'administrator.create', subjectType: 'administrator', subjectId: row.id, next: { name: input.name, email: input.email }, context: input.context });
     return row;
   }
 

@@ -49,6 +49,12 @@ services:
     env_file:
       - ${ENV_FILE:-.env.production}
       - ${OWNER_ENV_FILE:-${ENV_FILE:-.env.production}}
+    # The one-shot CLIs run as this service, in a container that sees nothing of the host: Compose
+    # reads these from the operator's shell, and the audit trail records them (cli-context.ts).
+    environment:
+      PROXIAPAY_RELEASE: ${IMAGE_TAG:-latest}
+      OPERATOR_USER: ${USER:-}
+      OPERATOR_SSH: ${SSH_CONNECTION:-}
     command: ['node', 'dist/cli/migrate.js']
     restart: 'no'
     depends_on:

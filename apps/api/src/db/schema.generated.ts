@@ -150,6 +150,7 @@ export interface AuditRecord {
   actor_id: string | null;
   approved_by: string | null;
   confirmation_id: string | null;
+  context: Json | null;
   correlation_id: string | null;
   id: Generated<Int8>;
   new_state: Json | null;

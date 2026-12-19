@@ -3,36 +3,45 @@ import { loadEnv } from './env';
 import { NestFactory } from '@nestjs/core';
 import { CoreModule } from '../core.module';
 import { AdminAuthService } from '../admin-auth/admin-auth.service';
+import { AuditService } from '../audit/audit.service';
+import { PlatformError } from '../common/errors';
 import { DB_TOKEN, type Db } from '../db/database';
+import { createAdministratorFromCli } from './administrator-setup';
+import { cliContext } from './cli-context';
 
 /**
- * Creates the first administrator and assigns the Owner role (spec 16.1: administration runs on a
- * single role holding every permission at the foundations stage). Usage:
- *   npm run admin:create -- --name "Ada" --email ada@example.com --password 'a-long-passphrase'
+ * Creates an administrator with a role on the whole platform (Owner by default). Usage:
+ *   npm run admin:create -- --name "Ada" --email ada@example.com --by owner@example.com [--role Owner]
+ * --by names the administrator answering for the account, the actor of the audit trail; it is left out for the
+ * first administrator only. The password comes from ADMIN_PASSWORD, which keeps it out of the process list and the
+ * shell history; --password is accepted for local development.
  */
 async function main() {
+  const usage = 'usage: --name NAME --email EMAIL [--by ADMIN_EMAIL] [--role ROLE] [--password PASSWORD, or ADMIN_PASSWORD in the environment]';
+  const argv = process.argv.slice(2);
+  const args: Record<string, string> = {};
+  for (let i = 0; i < argv.length; i += 2) {
+    const flag = argv[i]!;
+    const value = argv[i + 1];
+    if (!['--name', '--email', '--by', '--role', '--password'].includes(flag)) throw new Error(`unknown argument ${flag}; ${usage}`);
+    if (value === undefined || value.startsWith('--')) throw new Error(`${flag} needs a value; ${usage}`);
+    args[flag.slice(2)] = value;
+  }
   loadEnv();
-  const args = Object.fromEntries(process.argv.slice(2).map((a, i, all) => (a.startsWith('--') ? [a.slice(2), all[i + 1] ?? ''] : [])).filter((p) => p.length));
-  const { name, email } = args as Record<string, string>;
-  // The environment keeps the password out of the process list and the shell history: ADMIN_PASSWORD=… or `-e ADMIN_PASSWORD`.
+  const { name, email, by, role } = args;
   const password = args.password || process.env.ADMIN_PASSWORD;
-  if (!name || !email || !password) throw new Error('usage: --name NAME --email EMAIL --password PASSWORD (or ADMIN_PASSWORD in the environment) [--role Owner]');
+  if (!name || !email || !password) throw new Error(usage);
   const app = await NestFactory.createApplicationContext(CoreModule, { logger: ['error'] });
   const db = app.get<Db>(DB_TOKEN);
-  const auth = app.get(AdminAuthService);
   try {
-    const roleName = args.role ?? 'Owner';
-    const role = await db.selectFrom('role').select('id').where('name', '=', roleName).executeTakeFirst();
-    if (!role) throw new Error(`role ${roleName} does not exist; run the seed first`);
-    const { id } = await db.transaction().execute(async (tx) => {
-      const created = await auth.createAdministrator(tx, { name, email, password });
-      await tx.insertInto('role_assignment').values({ administrator_id: created.id, role_id: role.id, scope_type: 'all' }).execute();
-      return created;
-    });
-    console.log(`administrator ${email} created (${id}) with role ${roleName}; enrol an authenticator at first sign-in`);
+    const created = await createAdministratorFromCli(db, { auth: app.get(AdminAuthService), audit: app.get(AuditService) }, { name, email, password, role, by, context: cliContext('create-admin') });
+    console.log(`administrator ${email} created (${created.id}) with role ${created.role}${by ? `, on behalf of ${by}` : ''}; enrol an authenticator at first sign-in`);
   } finally {
     await app.close();
     await db.destroy();
   }
 }
-main().catch((e) => { console.error(e.message); process.exit(1); });
+main().catch((e) => {
+  console.error(e instanceof PlatformError ? `administrator not created: ${e.message}` : e.message);
+  process.exit(1);
+});
