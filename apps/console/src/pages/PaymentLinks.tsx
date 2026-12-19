@@ -179,6 +179,7 @@ export function PaymentLinksTab({ id, name }: { id: string; name: string }) {
     <>
       <div className="card" id="links">
         <h2>{t('pl.title')}</h2>
+        <p className="muted"><a href="/docs/payment-links" target="_blank" rel="noopener noreferrer">{t('pl.guide')}</a></p>
         {links.data && <LinkList id={id} links={links.data.links} exponents={exponents} manage={manage} reload={links.reload} />}
       </div>
       {manage && routes.data && brand.data && <CreateForm key={brand.data.primary_color + brand.data.secondary_color} id={id} name={name} routes={routes.data.routes} exponents={exponents} brand={{ primary_color: brand.data.primary_color, secondary_color: brand.data.secondary_color }} reload={links.reload} />}
