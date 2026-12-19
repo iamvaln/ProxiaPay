@@ -520,6 +520,7 @@ const STRINGS: Record<string, { en: string; fr: string }> = {
   'brand.preview': { en: 'Preview of the page header', fr: 'Aperçu de l’en-tête de la page' },
   'brand.preview_name': { en: 'Your business', fr: 'Votre activité' },
   'pl.title': { en: 'Payment links', fr: 'Liens de paiement' },
+  'pl.guide': { en: 'How payment links work', fr: 'Comment fonctionnent les liens de paiement (guide en anglais)' },
   'pl.not_configured': { en: 'Payment links are not configured on this platform.', fr: 'Les liens de paiement ne sont pas configurés sur cette plateforme.' },
   'pl.none': { en: 'No payment link yet.', fr: 'Aucun lien de paiement pour le moment.' },
   'pl.none_why': { en: 'A link lets anyone pay you from a page in your brand.', fr: 'Un lien permet à n’importe qui de vous payer depuis une page à votre image.' },
