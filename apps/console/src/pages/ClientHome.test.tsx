@@ -31,7 +31,7 @@ describe('a client account on the home', () => {
     const homes: (string | undefined)[] = [];
     server({ me: { ...base, active_client: ACME, clients: [ACME, BETA], pending_clients: [] } }, [], homes);
     app();
-    fireEvent.change(await screen.findByLabelText('Client'), { target: { value: 'c2' } });
+    fireEvent.change(await screen.findByLabelText('Workspace'), { target: { value: 'c2' } });
     await waitFor(() => expect(homes).toContain('c2'));
     expect(homes[0]).toBe('c1');
   });

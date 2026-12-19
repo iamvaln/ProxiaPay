@@ -27,7 +27,7 @@ import { SessionGuard, type ConsoleRequest } from '../console-api/session.guard'
 let t: TestContext;
 const get = <T>(token: new (...a: never[]) => T) => t.app.get(token as never) as T;
 const where = { address: '10.0.0.1', description: 'test' };
-const auth = () => new AdminAuthService(t.db, get(CryptoService), get(SettingsService), get(AuditService), { SANDBOX_ANY_SECOND_FACTOR: false });
+const auth = () => new AdminAuthService(t.db, get(CryptoService), get(SettingsService), get(AuditService), { SANDBOX_ANY_SECOND_FACTOR: false, PROXIAPAY_ENV: 'sandbox' });
 const authController = () => new ConsoleAuthController(t.db, { TRUSTED_PROXY_HOPS: 0, NODE_ENV: 'test', PROXIAPAY_ENV: 'sandbox' }, auth(), get(SettingsService), {} as ConfirmationService);
 const clientsController = () => new ClientsController(t.db, get(ConfirmationService), new ClientsService(t.db, invitations(), get(AuditService)));
 const invitations = () => new InvitationService(t.db, { PUBLIC_BASE_URL: 'https://console.proxiapay.test', PROXIAPAY_ENV: 'sandbox' }, get(Mailer), get(AlertService), get(AuditService));
