@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Velocity caps become required with per-currency defaults on disbursement routes and optional (open when empty) on collection routes, with the grant form, the settings endpoint and a collection-surge health measure to match.
+**Goal:** Velocity caps become required with per-currency defaults on disbursement routes and optional (open when empty) on collection routes; they become the platform's own (hidden from the project), a cap reached alerts the platform, and a collection-surge health measure watches open routes.
 
-**Architecture:** The four cap columns of `entitlement_version` become nullable (null = open). The grant service enforces the direction rules and the ordering rules; the resolver skips an open cap. Default disbursement caps live in `DEFAULT_SETTINGS` (overridable through `platform_setting`) and reach the console on each route of `GET /console/configuration/routes`. The health service gains a collection volume measure that alerts on a surge.
+**Architecture:** The four cap columns of `entitlement_version` become nullable (null = open). The grant service enforces the direction rules and the ordering rules; the resolver skips an open cap and raises or clears a cap alert. Caps leave every project-facing surface: `GET /v1/settings`, the client route view, and the refusal's details. Default disbursement caps live in `DEFAULT_SETTINGS` (overridable through `platform_setting`) and reach the console on each route of `GET /console/configuration/routes`. The health service gains a collection volume measure that alerts on a surge.
 
 **Tech Stack:** NestJS 11, Kysely, PostgreSQL 16 (plain SQL migrations), zod; React 19 + Vite console; Vitest (+ Testing Library, jsdom opt-in per file).
 
-**Spec:** `docs/spec/functional-specification.md` §3.4, §8.5, §13.5, §14.7; `docs/spec/console-specification.md` §6.2 (grant form), §10.2; `docs/spec/api-reference.md` §5.8 — as changed by PR #16 (`specs/velocity-caps-by-direction`, commits 98a6e38 and c701f2f). This branch is cut from that one.
+**Spec:** `docs/spec/functional-specification.md` §3.4, §8.5, §13.5, §14.7; `docs/spec/console-specification.md` §6.2 (grant form), §10.2; `docs/spec/api-reference.md` §5.8 — as changed by PR #16 (`specs/velocity-caps-by-direction`, commits 98a6e38, c701f2f and c7ebf44). This branch is cut from that one.
 
 ## Global Constraints
 
@@ -18,6 +18,8 @@
 - Default disbursement caps (§14.7): counts 200 (24 h) and 4,000 (30 d) in every currency. Values, in major units: XAF 2,000,000 / 40,000,000; XOF 2,000,000 / 40,000,000; GNF 30,000,000 / 600,000,000; CDF 10,000,000 / 200,000,000; USD 3,500 / 70,000. Store them in minor units (CDF and USD have exponent 2).
 - A currency with no default value cap starts with its value fields empty and required. The platform never converts one currency's figure into another's.
 - Succeeded and in-flight transactions consume a cap; failed and expired ones release it (unchanged).
+- Caps are the platform's own: never shown to the project, not in its console, not in `GET /v1/settings`, not in a refusal. A `VELOCITY_*` refusal carries `details.resets_at` only.
+- A refusal raises one alert per project, route and window: category `security`, severity `critical` on a disbursement route; category `service_health`, severity `warning` on a collection route. The next transaction the cap lets through clears it. Alerts reach the platform's groups only.
 - Entitlement versions stay append-only: an amendment is a new version.
 - Every new console string exists in English and French (`apps/console/src/lib/i18n.ts`). Client views never name a provider.
 - Never stage `.claude/`, `docs/provider-integration-playbook.md`, `apps/console/vite.demo.config.mjs`.
@@ -30,6 +32,8 @@
 - **Sandbox auto-entitlement keeps its own caps** (`SANDBOX_LIMITS` in `client-projects.service.ts`: 1000 / 100,000,000 on every cap, both directions). They satisfy every rule and keep the sandbox generous. Not changed.
 - **Collection surge** (§8.5), with two new settings: `health.collection_surge_multiple` = 3 and `health.collection_surge_min_count` = 20. Over the last hour, per project and collection route, a surge is: at least `min_count` transactions created, and either the count above `multiple` × its hourly baseline, or (when a value baseline exists) the value above `multiple` × its hourly baseline. The baseline is the preceding 7 days' total divided by 168. A route with no history has a baseline of 0, so 20 collections in its first hour alert.
 - **Amending prefills the current version**, never the defaults: defaults fill the form only when the selected route has no grant yet for this project.
+- **Cap alert mechanics**: fingerprint `velocity:<entitlement_id>:<window>` (window `24h` or `30d`); raised with `this.db` (never the confirming transaction, which rolls back on the refusal) and awaited inside a try/catch so an alert failure never changes the refusal; on a passing check, both windows' fingerprints are cleared. Action reference `/projects/<project_id>?tab=routes`. Detail carries window, cap, count or value used, and currency: the platform sees the figures, the project never does.
+- **Removing `velocity` from `GET /v1/settings`** is safe for MonJeton, which reads only the `VELOCITY_*` codes (checked 2026-12-19).
 
 ## Review Focus
 
@@ -38,6 +42,7 @@
 3. Clearing a collection cap on amendment saves it open (`null`), never `0` (Task 4 test `an emptied collection cap is sent as null`; Task 1 test `a collection grant saves an empty cap as open`).
 4. A route in a currency without defaults: counts prefilled, value fields empty and required (Task 3 test `a currency without default values gets counts only`; Task 4 test `a currency without default values leaves the value caps to fill`).
 5. Mixed caps: an open count cap beside a set value cap still refuses on value (Task 2 test `an open count cap does not lift a set value cap`).
+6. A burst of refusals on one cap: one alert, its count advancing, not one email per refusal (Task 2 test `a hundred refusals raise one alert`).
 
 ---
 
@@ -82,36 +87,41 @@ git add apps/api/migrations/0006_velocity_caps_by_direction.sql apps/api/src/db/
 git commit -m "Velocity caps: required on payouts, optional on payins, each at least one"
 ```
 
-### Task 2: Open caps through resolution, velocity, settings and client views
+### Task 2: Open caps at payment, caps hidden from the project, a cap reached alerts the platform
 
 **Files:**
-- Modify: `apps/api/src/routes/route-resolver.ts` (`ResolvedLimits` lines 23–31, `resolveLimits` 266–276, `checkVelocity` 178–197, `settingsForProject` velocity at 238)
+- Modify: `apps/api/src/routes/route-resolver.ts` (`ResolvedLimits` lines 23–31, `resolveLimits` 266–276, `checkVelocity` 178–197, `settingsForProject` velocity at 238); inject `AlertService` (check the routes module imports the alerts module, or provide it)
 - Modify: `apps/api/src/payment-links/links.service.ts:15-18`, `apps/api/src/payment-links/public-view.ts:117-124` (types only)
-- Modify: `apps/api/src/console-api/client-views.ts:44,122` (limits nullable)
-- Modify: `apps/api/src/docs/openapi.ts:58` (settings description)
+- Modify: `apps/api/src/console-api/client-views.ts:44,122` (the four caps removed from the client route view)
+- Modify: `apps/api/src/docs/openapi.ts:58` (settings description), `apps/api/assets/docs.html` lines ~166 and ~188 (the guide stops listing velocity caps among what a project holds and reads)
 - Test: `apps/api/src/routes/velocity-open.test.ts` (new); extend `apps/api/src/console-api/client-views.test.ts`
 
 **Interfaces:**
 - Consumes: nullable cap columns (Task 1).
-- Produces: `ResolvedLimits.count24h | value24h | count30d | value30d: number | null`; `GET /v1/settings` `routes[].velocity.*` may be `null` on a collection route; client route view `limits.count_24h …` may be `null`.
+- Produces: `ResolvedLimits.count24h | value24h | count30d | value30d: number | null`; `GET /v1/settings` routes without `velocity`; client route view `limits` = `{ minimum_amount, maximum_amount }` only; `VELOCITY_*` details = `{ resets_at }`.
 
 - [ ] **Step 1: Write the failing tests** in `velocity-open.test.ts` (test DB, a collection route and a project entitled with chosen caps, transactions inserted directly in `succeeded` state as the existing velocity tests do — find them with `grep -rn VELOCITY_COUNT_EXCEEDED apps/api/src --include='*.test.ts'`):
   - `an open cap never refuses` — all four caps null, 50 succeeded transactions in the last hour → `checkVelocity` resolves.
   - `an open count cap does not lift a set value cap` — `count_24h: null, value_24h: 10_000`, existing total 9,000, new amount 2,000 → rejects `VELOCITY_VALUE_EXCEEDED`, `details.window === '24h'`.
-  - `settings report an open cap as null` — `GET /v1/settings` for that project → the route's `velocity.count_24h === null` and `velocity.value_24h === 10_000`.
-  In `client-views.test.ts`: `a client sees an open cap as null, never as zero`.
+  - `a refusal tells the project when to retry and nothing about the cap` — the error's `details` deep-equals `{ resets_at: <ISO string> }`.
+  - `settings never carry the caps` — `GET /v1/settings` → no route has a `velocity` key.
+  - `a payout cap reached raises a critical security alert` — disbursement route, refusal → one open alert, fingerprint `velocity:<entitlement_id>:24h`, category `security`, severity `critical`, `detail.cap` set.
+  - `a payin cap reached raises a warning` — collection route → category `service_health`, severity `warning`.
+  - `a hundred refusals raise one alert` — 100 refused checks → one alert row, `occurrence_count === 100`.
+  - `the next transaction let through clears it` — raise the cap (new version) and pass a check → alert status `cleared`.
+  In `client-views.test.ts`: `a client never sees its caps` — the route view's `limits` has exactly `minimum_amount` and `maximum_amount`.
 
 - [ ] **Step 2: Run them to see them fail.** Expected: FAIL (null compared as 0 refuses every confirmation).
 
-- [ ] **Step 3: Implement.** `checkVelocity` skips a comparison whose cap is `null`, and skips the window's query entirely when both its caps are `null`. Thread `number | null` through `resolveLimits`, the links code and the client view. In `openapi.ts`, append to the settings description: "A `velocity` value is `null` on a collection route where that measure is open."
+- [ ] **Step 3: Implement.** `checkVelocity` skips a comparison whose cap is `null`, and skips the window's query entirely when both its caps are `null`. Before throwing, raise the cap alert per the ruling; after both windows pass, clear both fingerprints. Refusal details become `{ resets_at }`. Thread `number | null` through `resolveLimits` and the links code. Drop `velocity` from `settingsForProject` and the caps from the client route view. In `openapi.ts` and `docs.html`, remove velocity from what the settings carry; keep the `VELOCITY_*` row ("Wait until `details.resets_at`").
 
 - [ ] **Step 4: Run the two test files, then `npx tsc --noEmit` in `apps/api`.** Expected: PASS, no type errors.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add apps/api/src/routes apps/api/src/payment-links/links.service.ts apps/api/src/payment-links/public-view.ts apps/api/src/console-api/client-views.ts apps/api/src/console-api/client-views.test.ts apps/api/src/docs/openapi.ts
-git commit -m "An open velocity cap is skipped at payment and reported as null"
+git add apps/api/src/routes apps/api/src/payment-links/links.service.ts apps/api/src/payment-links/public-view.ts apps/api/src/console-api/client-views.ts apps/api/src/console-api/client-views.test.ts apps/api/src/docs/openapi.ts apps/api/assets/docs.html
+git commit -m "Caps are the platform's own: open caps skipped, hidden from the project, a cap reached alerts"
 ```
 
 ### Task 3: Default disbursement caps, per currency
@@ -152,7 +162,7 @@ git commit -m "Default payout caps per currency, carried on each route for the g
 ### Task 4: The grant form, by direction
 
 **Files:**
-- Modify: `apps/console/src/pages/ProjectDetail.tsx` (`GrantForm` 233–290; entitlement summary line 76; client routes column line 314)
+- Modify: `apps/console/src/pages/ProjectDetail.tsx` (`GrantForm` 233–290; entitlement summary line 76; client routes: remove the velocity column at line 314)
 - Modify: `apps/console/src/lib/i18n.ts`
 - Test: `apps/console/src/pages/ProjectDetail.test.tsx`
 
@@ -168,6 +178,7 @@ git commit -m "Default payout caps per currency, carried on each route for the g
   - `amending a grant starts from its current caps, not the defaults` — project already holds a grant on the selected disbursement route with `count_24h: 50` → the input shows `50`.
   - `the form is grouped as amount limits, velocity caps, fee overrides` — the three headings render, and the caps grid has the column headers `Rolling 24 hours`, `Rolling 30 days` and row headers `Maximum transactions`, `Maximum total value`.
   - `the entitlement list reads open for an open cap` — a grant with `count_24h: null` renders `open` in the velocity cell.
+  - `a client's routes show no caps` — client session, routes tab → no `Velocity` column header and no cap figures.
 
 - [ ] **Step 2: Run to see them fail.** `cd apps/console && rtk proxy npx vitest run src/pages/ProjectDetail.test.tsx`. Expected: FAIL.
 
@@ -176,7 +187,7 @@ git commit -m "Default payout caps per currency, carried on each route for the g
   - grid: "Rolling 24 hours" / "24 heures glissantes"; "Rolling 30 days" / "30 jours glissants"; "Maximum transactions" / "Nombre maximum de transactions"; "Maximum total value" / "Valeur totale maximum"
   - placeholder: "open" / "ouvert"
   - rule: "A transaction is refused once any ceiling set is reached. Succeeded and in-flight transactions count towards a ceiling; failed and expired ones release it." / "Une transaction est refusée dès qu'un plafond renseigné est atteint. Les transactions réussies et en cours comptent dans le plafond ; celles échouées ou expirées le libèrent."
-  In the entitlement summary (line 76) and the client routes column (line 314), a `null` cap reads `open` / `ouvert`.
+  In the entitlement summary (line 76), a `null` cap reads `open` / `ouvert`. The client routes table loses its velocity column.
 
 - [ ] **Step 4: Run the test file, then the whole console suite and `npx tsc --noEmit`.** Expected: PASS (316 + new).
 
