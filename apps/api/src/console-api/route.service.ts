@@ -70,7 +70,7 @@ export class RouteService {
       const bs = bindings.filter((b) => b.route_version_id === r.version_id);
       const v = volumes.find((x) => x.route_id === r.id);
       return { ...r, provider: bs.find((b) => b.enabled)?.name ?? null, indicative: bs.some((b) => b.terms_status === 'indicative'), volume_30d: v?.n ?? 0, value_30d: v?.value ?? 0,
-        default_caps: defaultCaps(caps, r.direction as 'collection' | 'disbursement', r.currency_code) };
+        default_caps: defaultCaps(caps, r.direction as 'collection' | 'disbursement', r.currency_code, Number(r.maximum_amount)) };
     });
   }
 

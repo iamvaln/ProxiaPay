@@ -26,6 +26,13 @@ describe('default payout caps', () => {
     expect(defaultCaps(setting, 'disbursement', 'GHS')).toEqual({ count_24h: 200, value_24h: null, count_30d: 4000, value_30d: null });
   });
 
+  it('a default below the route maximum is raised to it, so a single largest transaction fits the day', () => {
+    // USD defaults to 3,500.00 a day while a USD route allows 5,000.00 a transaction.
+    expect(defaultCaps(setting, 'disbursement', 'USD', 500_000)).toEqual({ count_24h: 200, value_24h: 500_000, count_30d: 4000, value_30d: 7_000_000 });
+    expect(defaultCaps(setting, 'disbursement', 'XAF', 1_000_000)!.value_24h).toBe(2_000_000);
+    expect(defaultCaps({ ...(setting as object), value_30d: { USD: 400_000 } }, 'disbursement', 'USD', 500_000)!.value_30d).toBe(500_000);
+  });
+
   it('a malformed setting yields counts and values as null rather than throwing', () => {
     expect(defaultCaps('x', 'disbursement', 'XAF')).toEqual({ count_24h: null, value_24h: null, count_30d: null, value_30d: null });
     expect(defaultCaps({ count_24h: -3, value_24h: { XAF: 'lots' } }, 'disbursement', 'XAF')).toEqual({ count_24h: null, value_24h: null, count_30d: null, value_30d: null });
@@ -43,5 +50,7 @@ describe('the route list carries what the grant form needs', () => {
     const payin = routes.find((r) => r.direction === 'collection')!;
     expect(payout).toMatchObject({ currency_exponent: 0, default_caps: { count_24h: 200, value_24h: 2_000_000, count_30d: 4000, value_30d: 40_000_000 } });
     expect(payin).toMatchObject({ currency_exponent: 0, default_caps: null });
+    const usd = await new RouteService(t.db, t.app.get(AuditService), t.app.get(SettingsService)).list({ currency: 'USD', direction: 'disbursement' });
+    for (const r of usd) expect(r.default_caps!.value_24h).toBeGreaterThanOrEqual(Number(r.maximum_amount));
   });
 });

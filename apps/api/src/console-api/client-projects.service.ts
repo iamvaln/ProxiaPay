@@ -7,7 +7,12 @@ import { DB_TOKEN, type Db, type Tx } from '../db/database';
 import { EntitlementService, type EntitlementInput } from './entitlement.service';
 
 /** What a sandbox project opens with: generous limits, fees left to the route (spec: client accounts). */
+/** Generous sandbox caps; a route allowing a larger single transaction gets its maximum instead, which the grant requires. */
 const SANDBOX_LIMITS = { count_24h: 1000, value_24h: 100_000_000, count_30d: 1000, value_30d: 100_000_000 };
+const sandboxLimits = (routeMaximum: number) => {
+  const value = Math.max(SANDBOX_LIMITS.value_24h, routeMaximum);
+  return { ...SANDBOX_LIMITS, value_24h: value, value_30d: value };
+};
 
 /** Projects that belong to a client: how a client's project opens its routes, and how a platform project is attached to a client. */
 @Injectable()
@@ -33,14 +38,14 @@ export class ClientProjectsService {
       .selectFrom('route as r')
       .innerJoin('route_version as rv', (j) => j.onRef('rv.route_id', '=', 'r.id').on('rv.valid_to', 'is', null))
       .innerJoin('country as c', 'c.code', 'r.country_code')
-      .select('r.id')
+      .select(['r.id', 'rv.maximum_amount'])
       .where('rv.active', '=', true)
       .where('c.active', '=', true)
       .orderBy('r.id')
       .execute();
     for (const r of routes) {
       const input: EntitlementInput = {
-        route_id: r.id, minimum_amount: null, maximum_amount: null, ...SANDBOX_LIMITS,
+        route_id: r.id, minimum_amount: null, maximum_amount: null, ...sandboxLimits(Number(r.maximum_amount)),
         processing_fee_bps: null, processing_fee_fixed: null, platform_fee_bps: null, platform_fee_fixed: null, processing_fee_bearer: null, platform_fee_bearer: null,
         note: 'Opened automatically on the sandbox', accept_shortfall: true,
       };

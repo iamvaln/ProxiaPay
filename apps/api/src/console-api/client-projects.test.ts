@@ -84,19 +84,33 @@ describe('projects created by clients', () => {
     expect(await t.db.selectFrom('entitlement').select('id').execute()).toHaveLength(0);
   });
 
+  it('on the sandbox a route allowing more than the sandbox value cap still opens, its value caps raised to its maximum', async () => {
+    const acme = await newClient('Acme');
+    const owner = await clientPerson(acme.id, 'Client owner');
+    await t.db.updateTable('country').set({ active: true }).where('code', '=', 'CD').execute();
+    const cdf = await t.db.selectFrom('route as r').innerJoin('route_version as rv', (j) => j.onRef('rv.route_id', '=', 'r.id').on('rv.valid_to', 'is', null))
+      .select(['r.id', 'rv.maximum_amount']).where('r.currency_code', '=', 'CDF').where('r.direction', '=', 'disbursement').limit(1).executeTakeFirstOrThrow();
+    expect(Number(cdf.maximum_amount)).toBeGreaterThan(100_000_000);
+    const created = await controller(true).create({ code: 'acme-cd', name: 'Acme CD' }, await requestOf(owner.id, acme.id));
+    const v = await t.db.selectFrom('entitlement as e').innerJoin('entitlement_version as v', 'v.entitlement_id', 'e.id').selectAll('v')
+      .where('e.project_id', '=', created.id).where('e.route_id', '=', cdf.id).executeTakeFirstOrThrow();
+    expect(v).toMatchObject({ count_24h: 1000, value_24h: Number(cdf.maximum_amount), count_30d: 1000, value_30d: Number(cdf.maximum_amount) });
+  });
+
   it('on the sandbox a client project gets every active route with the sandbox limits and inherited fees', async () => {
     const acme = await newClient('Acme');
     const owner = await clientPerson(acme.id, 'Client owner');
     const country = await t.db.selectFrom('route').select('country_code').limit(1).executeTakeFirstOrThrow();
     await t.db.updateTable('country').set({ active: false }).where('code', '=', country.country_code).execute();
     const expected = await t.db.selectFrom('route as r').innerJoin('route_version as rv', (j) => j.onRef('rv.route_id', '=', 'r.id').on('rv.valid_to', 'is', null)).innerJoin('country as c', 'c.code', 'r.country_code')
-      .select('r.id').where('rv.active', '=', true).where('c.active', '=', true).execute();
+      .select(['r.id', 'rv.maximum_amount']).where('rv.active', '=', true).where('c.active', '=', true).execute();
     expect(expected.length).toBeGreaterThan(0);
+    const value = (routeId: string) => Math.max(100_000_000, Number(expected.find((r) => r.id === routeId)!.maximum_amount));
     const created = await controller(true).create({ code: 'acme-shop', name: 'Acme shop' }, await requestOf(owner.id, acme.id));
     const versions = await t.db.selectFrom('entitlement as e').innerJoin('entitlement_version as v', 'v.entitlement_id', 'e.id').selectAll('v').select('e.route_id').where('e.project_id', '=', created.id).execute();
     expect(versions.map((v) => v.route_id).sort()).toEqual(expected.map((r) => r.id).sort());
     for (const v of versions) {
-      expect(v).toMatchObject({ count_24h: 1000, value_24h: 100_000_000, count_30d: 1000, value_30d: 100_000_000, processing_fee_bps: null, platform_fee_bps: null, created_by: null, note: 'Opened automatically on the sandbox', active: true });
+      expect(v).toMatchObject({ count_24h: 1000, value_24h: value(v.route_id), count_30d: 1000, value_30d: value(v.route_id), processing_fee_bps: null, platform_fee_bps: null, created_by: null, note: 'Opened automatically on the sandbox', active: true });
     }
     const audits = await t.db.selectFrom('audit_record').select(['actor_id', 'action']).where('action', 'like', 'entitlement.%').execute();
     expect(audits).toHaveLength(expected.length);
