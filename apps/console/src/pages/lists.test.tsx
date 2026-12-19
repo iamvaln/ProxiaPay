@@ -180,7 +180,7 @@ describe('every list page', () => {
     'TransactionDetail.tsx': 3, // ledger T-accounts
     'Discrepancy.tsx': 1, // the postings preview of a correction
     'ProjectDetail.tsx': 1, // the grant form's 2×2 grid of velocity caps
-    'Oversight.tsx': 3, // health measures (the per-dimension helper and failure reasons) and the reporting pivot
+    'Oversight.tsx': 4, // health measures (the per-dimension helper, collection volume and failure reasons) and the reporting pivot
   };
   it('renders no raw <table> outside DataTable, bar the non-list tables named here', () => {
     expect(PAGES.length).toBeGreaterThan(15);

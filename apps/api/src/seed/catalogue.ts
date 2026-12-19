@@ -113,6 +113,9 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   'rate_limit.requests_per_minute': 600,
   'api.request_rate_limit_per_minute': 600,
   'notification.max_attempts': 8,
+  /** A collection surge (spec 8.5): this many times the hourly baseline, on at least this many collections in the hour. */
+  'health.collection_surge_multiple': 3,
+  'health.collection_surge_min_count': 20,
   /** What a new payout grant starts from, in each currency's minor units; never converted between currencies. */
   'entitlement.default_disbursement_caps': {
     count_24h: 200,
