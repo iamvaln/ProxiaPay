@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, Route, Routes, useParams } from 'react-router-dom';
-import { get, post, put } from '../lib/api';
+import { get, post, put, readableError } from '../lib/api';
 import { useSession, useT } from '../lib/session';
 import { Amount, ConfirmedAction, Empty, ErrorLine, NeedsPermission, Pill, ScopeNote, Tag, When, useLoad } from '../components/common';
 import { DataTable, SummaryGrid, type Column, type DataTableProps, type RowAction } from '../components/table/DataTable';
@@ -64,6 +64,7 @@ export function alertList({ t, has, reload }: { t: Tr; has: (p: string) => boole
   const actions: RowAction<Row>[] = [
     { label: t('table.open'), primary: true, to: (a) => `/oversight/alerts/${a.id}` },
     { label: t('l.acknowledge'), when: (a) => a.status === 'open' && has('oversight.alerts.acknowledge'), run: async (a) => { await post(`/oversight/alerts/${a.id}/acknowledge`); reload(); } },
+    { label: t('l.close'), when: (a) => a.status !== 'cleared' && has('oversight.alerts.close'), run: async (a) => { const note = prompt(t('l.close_why')); if (note?.trim()) { await post(`/oversight/alerts/${a.id}/close`, { note: note.trim() }); reload(); } } },
     { label: t('l.act'), when: (a) => !!a.action_reference, to: (a) => a.action_reference },
   ];
   const summary = (a: Row) => (
@@ -104,13 +105,36 @@ export function alertDeliveryList({ t }: { t: Tr }): Lists {
 function AlertDetail() {
   const { id } = useParams();
   const t = useT();
-  const { data, error } = useLoad(() => get<any>(`/oversight/alerts/${id}`), [id]);
+  const { has } = useSession();
+  const [rev, reload] = useReload();
+  const { data, error } = useLoad(() => get<any>(`/oversight/alerts/${id}`), [id, rev]);
   if (error) return <ErrorLine error={error} />;
   if (!data) return null;
   const a = data.alert;
   return (<div className="card"><h2>{a.title} <Pill value={a.severity} /> <Pill value={a.status} /></h2>
-    <dl className="kv"><dt>Condition</dt><dd><pre>{JSON.stringify(a.detail, null, 2)}</pre></dd><dt>Occurrences</dt><dd>{a.occurrence_count} · first <When value={a.raised_at} /> · last <When value={a.last_seen_at} /></dd><dt>Acknowledged</dt><dd>{a.acknowledged_at ? <When value={a.acknowledged_at} /> : '—'}</dd><dt>Cleared</dt><dd>{a.cleared_at ? <When value={a.cleared_at} /> : '—'}</dd><dt>Addresses it</dt><dd><Link to={a.action_reference}>{a.action_reference}</Link></dd></dl>
+    <dl className="kv"><dt>Condition</dt><dd><pre>{JSON.stringify(a.detail, null, 2)}</pre></dd><dt>Occurrences</dt><dd>{a.occurrence_count} · first <When value={a.raised_at} /> · last <When value={a.last_seen_at} /></dd><dt>Acknowledged</dt><dd>{a.acknowledged_at ? <When value={a.acknowledged_at} /> : '—'}</dd><dt>Cleared</dt><dd>{a.cleared_at ? <When value={a.cleared_at} /> : '—'}</dd>{a.clearance_note && <><dt>{t('l.closed_by')}</dt><dd>{a.cleared_by_name}</dd><dt>{t('l.close_note')}</dt><dd>{a.clearance_note}</dd></>}<dt>Addresses it</dt><dd><Link to={a.action_reference}>{a.action_reference}</Link></dd></dl>
+    {a.status !== 'cleared' && has('oversight.alerts.close') && <CloseAlert id={a.id} onDone={reload} />}
     <h3>{t('l.deliveries')}</h3><DataTable<Row> search={false} {...alertDeliveryList({ t })} fetch={fetchPage<Row>(`/oversight/alerts/${id}/deliveries`)} /></div>);
+}
+
+/** Closes an alert by hand with a note; the API keeps who and why, and audits it. */
+function CloseAlert({ id, onDone }: { id: string; onDone: () => void }) {
+  const t = useT();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    setBusy(true); setError(null);
+    try { await post(`/oversight/alerts/${id}/close`, { note: note.trim() }); onDone(); } catch (e) { setError(readableError(e, t)); } finally { setBusy(false); }
+  };
+  return (
+    <form className="close-alert" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <label>{t('l.close_why')}<textarea rows={2} maxLength={512} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+      <p className="small muted">{t('l.close_hint')}</p>
+      <button type="submit" disabled={busy || note.trim().length === 0}>{t('l.close_alert')}</button>
+      <ErrorLine error={error} />
+    </form>
+  );
 }
 
 function Health() {

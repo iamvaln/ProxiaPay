@@ -48,6 +48,7 @@ export const PERMISSIONS = {
   'oversight.auth_history': 'Read authentication history',
   'oversight.alerts.read': 'Read alerts',
   'oversight.alerts.acknowledge': 'Acknowledge alerts',
+  'oversight.alerts.close': 'Close an alert by hand, with a note',
   'oversight.alerts.manage': 'Manage alert policies and groups',
   // Administration
   'admin.administrators': 'Manage administrators',

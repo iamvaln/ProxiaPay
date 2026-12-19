@@ -150,12 +150,14 @@ describe('the other lists', () => {
     expect(take(true).when!({ ...mine, status: 'resolved', assignee_id: null })).toBe(false);
     expect(take(false).when!({ ...mine, assignee_id: null })).toBe(false);
   });
-  it('an alert can be acknowledged while open, and always acted on through its link', () => {
+  it('an alert can be acknowledged while open, closed until cleared, and always acted on through its link', () => {
     const acts = alertList({ t: fr, has: () => true, reload: none }).actions!;
-    expect(acts.map((a) => a.label)).toEqual(['Ouvrir', 'Acquitter', 'Agir']);
+    expect(acts.map((a) => a.label)).toEqual(['Ouvrir', 'Acquitter', 'Fermer', 'Agir']);
     expect(acts[1]!.when!({ status: 'open' })).toBe(true);
     expect(acts[1]!.when!({ status: 'cleared' })).toBe(false);
-    expect(acts[2]!.to!({ action_reference: '/treasury' })).toBe('/treasury');
+    expect(['open', 'acknowledged', 'cleared'].map((status) => acts[2]!.when!({ status }))).toEqual([true, true, false]);
+    expect(alertList({ t: fr, has: (p) => p !== 'oversight.alerts.close', reload: none }).actions![2]!.when!({ status: 'open' })).toBe(false);
+    expect(acts[3]!.to!({ action_reference: '/treasury' })).toBe('/treasury');
   });
   it('a delivery is replayed through the permission the transaction page uses', () => {
     const replay = deliveryList({ t: fr, has: (p) => p === 'transactions.replay_notification', reload: none }).actions![0]!;
