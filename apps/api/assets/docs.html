@@ -8,108 +8,7 @@
 <link rel="icon" href="/docs/brand/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="/docs/brand/apple-touch-icon.png">
 <style>
-  /* ProxiaPay's identity: black on white, colour only for meaning. Fonts are this process's own copies. */
-  @font-face { font-family: Manrope; font-weight: 400; font-display: swap; src: url(/docs/fonts/manrope-latin-400-normal.woff2) format("woff2"); }
-  @font-face { font-family: Manrope; font-weight: 500; font-display: swap; src: url(/docs/fonts/manrope-latin-500-normal.woff2) format("woff2"); }
-  @font-face { font-family: Manrope; font-weight: 600; font-display: swap; src: url(/docs/fonts/manrope-latin-600-normal.woff2) format("woff2"); }
-  @font-face { font-family: Manrope; font-weight: 700; font-display: swap; src: url(/docs/fonts/manrope-latin-700-normal.woff2) format("woff2"); }
-  @font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url(/docs/fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); }
-  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url(/docs/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); }
-  :root {
-    --ink: #0b0d12; --ink-2: #454b59; --muted: #5b6170; --ground: #ffffff; --panel: #ffffff; --panel-2: #f6f7f9; --line: #eceef2;
-    --accent: #0b0d12; --warn-bg: #fff4dc; --warn-line: #f1dfb0;
-    --code-bg: #0b0d12; --code-ink: #f2f3f5; --code-line: transparent;
-    --hazard: #f5b400; --hazard-ink: #0b0d12;
-    --sans: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --ink: #f2f3f5; --ink-2: #c4c8d0; --muted: #9aa0ac; --ground: #0b0d12; --panel: #111318; --panel-2: #14171d; --line: #262a33;
-      --accent: #f2f3f5; --warn-bg: #33270c; --warn-line: #5c4714;
-      --code-bg: #14171d; --code-ink: #f2f3f5; --code-line: #262a33;
-    }
-  }
-  * { box-sizing: border-box; }
-  html { color-scheme: light dark; accent-color: var(--ink); }
-  ::selection { background: var(--ink); color: var(--ground); }
-  body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
-  a { color: var(--accent); text-underline-offset: 0.15em; }
-  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  code, pre, kbd { font-family: var(--mono); }
-  code { font-size: 0.9em; background: var(--panel-2); padding: 0.05em 0.35em; border-radius: 3px; }
-  pre { background: var(--code-bg); color: var(--code-ink); border: 1px solid var(--code-line); padding: 0.9rem 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.84rem; line-height: 1.5; margin: 0.75rem 0; }
-  pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
-  h1, h2, h3 { text-wrap: balance; line-height: 1.2; margin: 0; }
-  h1 { font-size: 1.9rem; font-weight: 600; }
-  h2 { font-size: 1.35rem; font-weight: 600; margin-top: 0.25rem; }
-  h3 { font-size: 1.02rem; font-weight: 600; margin-top: 1.25rem; }
-  p { margin: 0.6rem 0; max-width: 68ch; }
-  ul, ol { max-width: 68ch; padding-left: 1.3rem; }
-  li { margin: 0.25rem 0; }
-  .eyebrow { font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
-
-  .mast { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .mast-inner { display: flex; align-items: center; gap: 1.25rem; padding: 0.7rem 1.25rem; flex-wrap: wrap; }
-  /* The sandbox wears a hazard stripe; production names itself quietly (console spec 2). */
-  .mast:has(.env[data-env="sandbox"])::before { content: ""; display: block; height: 6px; background: repeating-linear-gradient(-45deg, var(--hazard) 0 10px, var(--hazard-ink) 10px 20px); }
-  .brand { display: flex; align-items: center; gap: 0.55rem; font-weight: 700; font-size: 1.15rem; letter-spacing: -0.03em; }
-  .brand svg { width: 1.6rem; height: 1.6rem; flex: none; }
-  .brand small { color: var(--muted); font-weight: 500; font-size: 0.82rem; letter-spacing: 0; margin-left: 0.2rem; }
-  .env { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.22rem 0.6rem; border-radius: 999px; }
-  .env[data-env="sandbox"] { background: var(--hazard); color: var(--hazard-ink); }
-  .env[data-env="production"] { color: var(--ink); box-shadow: inset 0 0 0 1px currentColor; }
-  .server { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); overflow-x: auto; white-space: nowrap; }
-  .server b { color: var(--ink); font-weight: 500; }
-  .meta { margin-left: auto; font-size: 0.78rem; color: var(--muted); }
-  .meta a { color: inherit; }
-
-  .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 2.5rem; max-width: 1180px; margin: 0 auto; padding: 1.75rem 1.25rem 3rem; }
-  nav.toc { position: sticky; top: 4.2rem; align-self: start; font-size: 0.88rem; }
-  nav.toc .eyebrow { margin-bottom: 0.5rem; }
-  nav.toc ol { list-style: none; padding: 0; margin: 0; border-left: 1px solid var(--line); }
-  nav.toc li { margin: 0; }
-  nav.toc a { display: block; padding: 0.3rem 0 0.3rem 0.85rem; color: var(--ink-2); text-decoration: none; border-left: 2px solid transparent; margin-left: -1px; }
-  nav.toc a:hover, nav.toc a:focus-visible { color: var(--ink); border-left-color: var(--accent); outline: none; }
-  nav.toc .step { display: inline-block; width: 1.3rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } nav.toc { position: static; } }
-
-  section.step { padding: 1.5rem 0 1.75rem; border-top: 1px solid var(--line); scroll-margin-top: 4.5rem; }
-  section.step:first-of-type { border-top: 0; padding-top: 0; }
-  .step-head { display: flex; align-items: baseline; gap: 0.75rem; }
-  .step-no { font-family: var(--mono); font-size: 0.85rem; color: var(--muted); }
-
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1.1rem 1.25rem; }
-  .project { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.9rem 1.5rem; }
-  .field label { display: block; font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.25rem; }
-  .field input { width: 100%; font: inherit; font-family: var(--mono); font-size: 0.86rem; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 0.45rem 0.6rem; }
-  .field input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-  .hint { font-size: 0.8rem; color: var(--muted); margin-top: 0.6rem; }
-
-  table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
-  .table-wrap { overflow-x: auto; margin: 0.75rem 0; }
-  th, td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
-  td code { white-space: nowrap; }
-
-  .callout { border: 1px solid var(--warn-line); background: var(--warn-bg); border-radius: 6px; padding: 0.7rem 0.9rem; max-width: 68ch; margin: 0.75rem 0; }
-  .callout b { font-weight: 600; }
-  .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; margin: 0.9rem 0; }
-  .flow div { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 0.7rem; font-size: 0.84rem; }
-  .flow div b { display: block; font-family: var(--mono); font-size: 0.8rem; margin-bottom: 0.2rem; }
-  .flow div span { color: var(--muted); }
-
-  ul.checklist { list-style: none; padding: 0; }
-  ul.checklist li { display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.4rem; align-items: start; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
-  ul.checklist input { margin: 0.25rem 0 0; }
-
-  #reference { border-top: 1px solid var(--line); scroll-margin-top: 4.5rem; }
-  #reference .ref-head { max-width: 1180px; margin: 0 auto; padding: 1.5rem 1.25rem 0.5rem; }
-  /* The reference renderer's stylesheet is light-only, so it sits on an explicitly light surface in both themes. */
-  #redoc { background: #ffffff; color: #0b0d12; }
-  /* Redoc hard-codes Verdana on method badges and leaves buttons on the browser default: both take the identity's face. */
-  #redoc .operation-type, #redoc button { font-family: var(--sans); }
-  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+{{STYLE}}
 </style>
 </head>
 <body>
@@ -119,7 +18,7 @@
     <div class="brand"><svg viewBox="0 0 40 40" role="img" aria-label="ProxiaPay"><circle cx="20" cy="20" r="20" fill="currentColor"/><rect x="10" y="12.5" width="20" height="5" rx="1" fill="var(--ground)"/><rect x="10" y="22.5" width="20" height="5" rx="1" fill="var(--ground)"/></svg><span aria-hidden="true">ProxiaPay</span><small>Integration · API v{{VERSION}}</small></div>
     <span class="env" data-env="{{ENV}}">{{ENV}}</span>
     <div class="server">base URL <b>{{SERVER}}</b></div>
-    <div class="meta"><a href="/docs/openapi.json">openapi.json</a></div>
+    <div class="meta"><a href="/docs/payment-links">Payment links</a> · <a href="/docs/openapi.json">openapi.json</a></div>
   </div>
 </header>
 
@@ -145,6 +44,8 @@
     <div class="eyebrow">Integration guide · {{ENV}}</div>
     <h1>Taking and sending mobile money payments through ProxiaPay</h1>
     <p>Every payment is two calls — a preview, then a confirmation — and every outcome reaches you twice: as a state on the transaction you can retrieve at any time, and as a signed notification. Amounts are integers in the currency's minor units, timestamps are RFC 3339 in UTC, and every response carries an <code>X-Request-Id</code> to quote when you need help.</p>
+
+    <div class="callout"><b>Only need a payment link?</b> Creating one and putting it on your website takes no code: see <a href="/docs/payment-links">Payment links, without code</a>.</div>
 
     <section class="step" id="project">
       <div class="step-head"><span class="step-no">0</span><h2>Your project</h2></div>

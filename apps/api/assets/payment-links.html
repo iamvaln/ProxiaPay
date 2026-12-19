@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProxiaPay Payment links</title>
+<link rel="icon" href="/docs/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/docs/brand/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/docs/brand/apple-touch-icon.png">
+<style>
+{{STYLE}}
+</style>
+</head>
+<body>
+
+<header class="mast">
+  <div class="mast-inner">
+    <div class="brand"><svg viewBox="0 0 40 40" role="img" aria-label="ProxiaPay"><circle cx="20" cy="20" r="20" fill="currentColor"/><rect x="10" y="12.5" width="20" height="5" rx="1" fill="var(--ground)"/><rect x="10" y="22.5" width="20" height="5" rx="1" fill="var(--ground)"/></svg><span aria-hidden="true">ProxiaPay</span><small>Payment links</small></div>
+    <span class="env" data-env="{{ENV}}">{{ENV}}</span>
+    <div class="meta"><a href="/docs">Integration guide (API)</a></div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-label="Contents">
+    <div class="eyebrow">Payment links</div>
+    <ol>
+      <li><a href="#signin"><span class="step">1</span>Sign in</a></li>
+      <li><a href="#brand"><span class="step">2</span>Set your brand</a></li>
+      <li><a href="#create"><span class="step">3</span>Create a link</a></li>
+      <li><a href="#website"><span class="step">4</span>Put it on your website</a></li>
+      <li><a href="#payer"><span class="step">5</span>What your payer sees</a></li>
+      <li><a href="#follow"><span class="step">6</span>Follow your payments</a></li>
+      <li><a href="#test"><span class="step">7</span>Test on the sandbox</a></li>
+      <li><a href="#golive"><span class="step">8</span>Going live</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <div class="eyebrow">Guide · {{ENV}}</div>
+    <h1>Getting paid with payment links</h1>
+    <p>A payment link is a web page, in your brand, where anyone can pay you by mobile money. You create it in the ProxiaPay console, then share it: a button on your website, a message on WhatsApp, a QR code on a flyer. <b>There is no code to write.</b></p>
+    <p>The payer opens the link, picks their operator, enters their number and approves the payment on their phone. You see the payment in your console as soon as it succeeds.</p>
+
+    <section class="step" id="signin">
+      <div class="step-head"><span class="step-no">1</span><h2>Sign in</h2></div>
+      <p>ProxiaPay sends you an invitation email. Open its link within 72 hours, choose your password and sign in at <a href="{{CONSOLE}}">{{CONSOLE}}</a>.</p>
+<!--if production-->      <p>At your first sign-in you scan a QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…). It then asks for a six-digit code at each sign-in.</p>
+<!--end--><!--if sandbox-->      <p>This is the <b>sandbox</b>: no real money moves. Production is a separate account, at <code>https://pay.proxia-digital.com</code>, and nothing you do here appears there.</p>
+<!--end-->      <p>Only the <b>owner</b> of the account creates links and sets the brand. Team members you invite later (Developer or Finance) see the payments.</p>
+    </section>
+
+    <section class="step" id="brand">
+      <div class="step-head"><span class="step-no">2</span><h2>Set your brand, once per project</h2></div>
+      <p>Open the project, <b>Overview</b> tab, <b>Brand</b>:</p>
+      <ul>
+        <li><b>Logo</b>: PNG, JPEG or WebP, 200 KB at most. SVG is not accepted.</li>
+        <li><b>Primary colour</b>, and optionally a <b>secondary colour</b>. White text must stay readable on them: a colour that is too light is refused, with an explanation.</li>
+      </ul>
+      <p>The preview shows the top of your payment page. Every new link starts from this brand. Changing it later does not change links you have already shared.</p>
+    </section>
+
+    <section class="step" id="create">
+      <div class="step-head"><span class="step-no">3</span><h2>Create a link</h2></div>
+      <p>Open the project, <b>Payment links</b> tab, <b>New payment link</b>.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Field</th><th>What to put</th></tr></thead>
+        <tbody>
+          <tr><td>Title</td><td>What the payer is paying for, e.g. “Workshop ticket, 14 March”.</td></tr>
+          <tr><td>Description</td><td>Optional, one or two lines.</td></tr>
+          <tr><td>Currency</td><td>XAF in Cameroon.</td></tr>
+          <tr><td>Amount</td><td><b>Fixed</b>: you set the amount (a ticket, a fee). <b>Free</b>: the payer types it (a donation, a contribution); you can set the smallest amount you accept.</td></tr>
+          <tr><td>Payment methods</td><td>The operators the payer can use, e.g. MTN Mobile Money and Orange Money in Cameroon. Pick at least one.</td></tr>
+          <tr><td>Single use</td><td>Tick it for a link paid once only, e.g. one invoice for one person. Leave it off for a link many people pay, e.g. ticket sales.</td></tr>
+          <tr><td>Expires</td><td>Optional. After this date the link no longer accepts payments.</td></tr>
+          <tr><td>Brand of this link</td><td>Starts from the project's brand; change it here for this link only.</td></tr>
+        </tbody>
+      </table></div>
+      <p><b>Create the link.</b> The console shows its address, <code>{{PAYLINK}}/&lt;code&gt;</code>, with <b>Copy</b> and <b>QR code</b>.</p>
+    </section>
+
+    <section class="step" id="website">
+      <div class="step-head"><span class="step-no">4</span><h2>Put it on your website</h2></div>
+      <p>Use an ordinary link or button that opens the page:</p>
+<pre><code>&lt;a href="{{PAYLINK}}/YOUR_CODE"
+   target="_blank" rel="noopener"
+   style="display:inline-block;padding:12px 20px;border-radius:8px;
+          background:#1F4E79;color:#fff;text-decoration:none;font-weight:600"&gt;
+  Pay with Mobile Money
+&lt;/a&gt;</code></pre>
+      <p>Replace <code>YOUR_CODE</code> with your link's code and the colour with yours.</p>
+      <div class="callout"><b>Open it in a new tab or as a full page.</b> The payment page refuses to load inside an <code>&lt;iframe&gt;</code>, to protect your payers.</div>
+      <ul>
+        <li>On social media and messaging apps, paste the address as it is.</li>
+        <li>For print (posters, flyers, a counter), download the QR code from the console.</li>
+      </ul>
+    </section>
+
+    <section class="step" id="payer">
+      <div class="step-head"><span class="step-no">5</span><h2>What your payer sees</h2></div>
+      <p>The page opens in French or English, from their browser's language, with a switch at the top.</p>
+      <ol>
+        <li>Your logo, the title and the amount, or an amount field on a free link.</li>
+        <li>They choose their country and operator, and enter their phone number.</li>
+        <li><b>Review</b>: the amount, any fees, and the total to pay. They confirm.</li>
+        <li><b>Request sent</b>: their operator sends them a request. They approve it on their phone or in their MTN MoMo or Orange Money app. <b>They never type a code on the page.</b></li>
+        <li>The page updates on its own: <b>payment succeeded</b>, with a receipt they can print or receive by email; or <b>failed</b>, with the reason and a “try again” button.</li>
+      </ol>
+    </section>
+
+    <section class="step" id="follow">
+      <div class="step-head"><span class="step-no">6</span><h2>Follow your payments</h2></div>
+      <ul>
+        <li><b>Payment links</b> tab: for each link, the number of payments and the total collected. <b>View payments</b> lists that link's payments.</li>
+        <li><b>Transactions</b>: every payment, whatever its link, with a filter by link.</li>
+        <li><b>Disable</b> stops a link for good. It cannot be turned back on: create a new one.</li>
+      </ul>
+      <p>If your developer already receives ProxiaPay notifications for this project, payments made through a link arrive there too, with <code>payment_link.code</code> naming the link. See the <a href="/docs#notifications">integration guide</a>.</p>
+    </section>
+
+    <section class="step" id="test">
+      <div class="step-head"><span class="step-no">7</span><h2>Test on the sandbox first</h2></div>
+<!--if sandbox-->      <p>On the sandbox, the payment page carries a band that reads <b>Sandbox — no real money moves</b>. No phone receives a request: a simulator answers instead, according to the <b>last two digits</b> of the number you enter.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Number ends in</th><th>What happens</th></tr></thead>
+        <tbody>
+          <tr><td><code>01</code></td><td>The payer declines: the payment fails.</td></tr>
+          <tr><td><code>05</code></td><td>Not enough balance: the payment fails.</td></tr>
+          <tr><td><code>02</code></td><td>The operator never answers: the page says the payment is being checked.</td></tr>
+          <tr><td>anything else, e.g. <code>677 00 00 11</code></td><td>The payment succeeds after a few seconds.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Try a success and a failure, check that your logo and colours look right, and send yourself the email receipt.</p>
+<!--end--><!--if production-->      <p>Before sharing a link here, try the same link on the sandbox, at <code>https://sandbox.pay.proxia-digital.com</code>: it moves no real money, and its guide lists the test numbers that succeed or fail on purpose. Ask ProxiaPay for a sandbox account if you do not have one.</p>
+<!--end-->    </section>
+
+    <section class="step" id="golive">
+      <div class="step-head"><span class="step-no">8</span><h2>Going live</h2></div>
+      <ol>
+        <li>Accept the production invitation and set up your authenticator app.</li>
+        <li>Create your projects in production. ProxiaPay then opens their payment methods; until then the project reads “Waiting for ProxiaPay to open your routes”.</li>
+        <li>Set the brand and create your links again: <b>sandbox links do not work in production</b>. Replace any sandbox address on your website with the production one.</li>
+        <li>Make one small real payment yourself before announcing the link.</li>
+      </ol>
+      <p>Questions: write to your ProxiaPay contact.</p>
+    </section>
+  </main>
+</div>
+
+</body>
+</html>

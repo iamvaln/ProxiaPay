@@ -64,6 +64,52 @@ describe('/docs', () => {
   });
 });
 
+describe('/docs/payment-links', () => {
+  const sandbox = new DocsController({ PROXIAPAY_ENV: 'sandbox', PUBLIC_BASE_URL: 'https://sandbox.pay.proxia-digital.com', PAYLINK_BASE_URL: 'https://sandbox-paylink.proxia-digital.com' });
+  const production = new DocsController({ PROXIAPAY_ENV: 'production', PUBLIC_BASE_URL: 'https://pay.proxia-digital.com', PAYLINK_BASE_URL: 'https://paylink.proxia-digital.com' });
+
+  it('walks a partner from sign-in to a link on their website, with no code', () => {
+    const html = sandbox.paymentLinks();
+    for (const id of ['signin', 'brand', 'create', 'website', 'payer', 'follow', 'test', 'golive']) expect(html).toContain(`id="${id}"`);
+    expect(html).toContain('https://sandbox.pay.proxia-digital.com');
+    expect(html).toContain('https://sandbox-paylink.proxia-digital.com/YOUR_CODE');
+    expect(html).not.toMatch(/\{\{|<!--if|<!--end/);
+  });
+
+  it('shows the simulator numbers on the sandbox only, and production addresses in production', () => {
+    expect(sandbox.paymentLinks()).toMatch(/<td><code>01<\/code><\/td>/);
+    const prod = production.paymentLinks();
+    expect(prod).not.toMatch(/<td><code>01<\/code><\/td>/);
+    expect(prod).toContain('https://paylink.proxia-digital.com/YOUR_CODE');
+    expect(prod).not.toContain('sandbox-paylink');
+    expect(prod).toContain('data-env="production"');
+  });
+
+  it('wears the same identity as the integration guide', () => {
+    const html = sandbox.paymentLinks();
+    expect(html).toContain('/docs/fonts/manrope-latin-400-normal.woff2');
+    expect(html).toContain('href="/docs/brand/favicon.svg"');
+    expect(html).toMatch(/<svg[^>]*aria-label="ProxiaPay"/);
+    expect(html).toMatch(/accent-color: var\(--ink\)/);
+    expect(html).not.toMatch(/https?:\/\/(cdn\.|fonts\.)/);
+  });
+
+  it('lets wide code and tables scroll inside a narrow screen instead of pushing the text off it', () => {
+    // A plain 1fr track grows to the widest <pre>; minmax(0, 1fr) keeps the column to the screen.
+    for (const html of [sandbox.paymentLinks(), sandbox.guide()]) expect(html).toMatch(/max-width: 860px\) \{ \.layout \{ grid-template-columns: minmax\(0, 1fr\)/);
+  });
+
+  it('falls back to the environment\'s own addresses when they are not configured', () => {
+    const bare = new DocsController({ PROXIAPAY_ENV: 'production' });
+    expect(bare.paymentLinks()).toContain('https://paylink.proxia-digital.com/YOUR_CODE');
+    expect(bare.paymentLinks()).toContain('https://pay.proxia-digital.com');
+  });
+
+  it('is linked from the integration guide', () => {
+    expect(sandbox.guide()).toContain('href="/docs/payment-links"');
+  });
+});
+
 describe('where the documentation is served', () => {
   it('answers under /v1 as well, beside the interface it documents', () => {
     // Integrators look for the reference next to the base URL they were given, which ends in /v1.

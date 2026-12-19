@@ -54,7 +54,10 @@ authenticator. Production needs a real TOTP.
   complete without typing a code. The tab shows each link's count, total collected and
   last payment; its payments appear in the transaction list, filterable by link.
 
-The client then follows `docs/shop-integration-playbook.md`.
+Send the owner the payment links guide, served by each environment at
+`<PUBLIC_BASE_URL>/docs/payment-links` (linked from `/docs` and from the **Payment links**
+tab). It needs no developer. A client that integrates the API follows
+`docs/shop-integration-playbook.md`.
 
 ## 3. Attach an existing project to a client
 
