@@ -42,7 +42,8 @@ const OWNER_ONLY = ['POSTGRES_USER', 'POSTGRES_PASSWORD', 'POSTGRES_DB', 'DATABA
 const isBackupSecret = (k: string) => /^(WALG|AWS|BACKUP)_/.test(k);
 // Defaults derived at runtime, not configuration.
 // IMAGE_TAG is set by the deploy (and by the runbook's `dc` alias), never stored in a file.
-const DERIVED = new Set(['INSTANCE_NAME', 'IMAGE_TAG']);
+// USER and SSH_CONNECTION are the operator's shell, recorded in the audit context of a CLI run (cli-context.ts).
+const DERIVED = new Set(['INSTANCE_NAME', 'IMAGE_TAG', 'USER', 'SSH_CONNECTION']);
 
 describe('the production env templates', () => {
   it('names every variable production needs', () => {

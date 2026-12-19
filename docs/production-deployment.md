@@ -445,6 +445,42 @@ is kept. The audit trail carries `client.create`, `project.attach_client` and
 `client.attach_self`, with the owner account as actor. Project codes are the ones shown on
 the Projects page.
 
+## Migration 0006 and the audit context
+
+`0006_audit_context.sql` adds `audit_record.context`, a free-form `jsonb`, null for a change
+made in the console (its session already says who and from where). A CLI run on the host
+fills it with `channel: "cli"` and the script, which the script knows itself, and under
+`declared` what the operator's shell says of itself: the release (`PROXIAPAY_RELEASE`), the
+account on the host (`OPERATOR_USER`) and the SSH client address and port (`OPERATOR_SSH`).
+The `migrate` service takes these three from the shell that runs `docker compose`, so the
+`dc` alias passes them with nothing to add. The console shows the context under **Origin**
+in Oversight → Audit, the `declared` part labelled "declared, unverified".
+
+Nothing under `declared` is verified: anyone with a shell on the VPS could set it. The SSH
+client address and port lead to the key that opened the session, in the VPS's sshd log
+(`journalctl -u ssh`, as root).
+
+## Adding an administrator
+
+A role carrying administration or treasury permissions (Owner, Treasury) waits for a second
+approver when given in the console. While there is a single Owner nobody can approve, so a
+second Owner is created from the host. `--by` names the administrator answering for the
+account: the actor of both audit records, `administrator.create` and
+`role_assignment.add`. It must be an active platform administrator allowed to manage
+administrators. Only the very first administrator is created without it.
+
+```sh
+cd ~/proxiapay
+read -rs ADMIN_PASSWORD && export ADMIN_PASSWORD
+dc run --rm -e ADMIN_PASSWORD migrate node dist/cli/create-admin.js \
+  --name "Their Name" --email them@example.com --by you@example.com --role Owner
+unset ADMIN_PASSWORD
+```
+
+Pass the password on to them through a channel that keeps it: the console has no screen
+to change it yet. Their first sign-in enrols their authenticator. With two Owners, later
+role changes go through the console and its second approver.
+
 ## Activating a new country
 
 Production opens with Cameroon only. The seed inserts the whole catalogue and

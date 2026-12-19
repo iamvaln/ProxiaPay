@@ -155,6 +155,15 @@ describe('the payment links tab', () => {
     expect(screen.getByTitle('2026-11-10T10:00:00.000Z').textContent).toBe('10 Nov 2026, 10:00');
   });
 
+  it('points to the guide on how links work, in a new tab', async () => {
+    server(OWNER);
+    project('links');
+    const guide = await screen.findByRole('link', { name: /How payment links work/ });
+    expect(guide.getAttribute('href')).toBe('/docs/payment-links');
+    expect(guide.getAttribute('target')).toBe('_blank');
+    expect(guide.getAttribute('rel')).toContain('noopener');
+  });
+
   it('a developer sees the list but no create or disable', async () => {
     server(['projects.read', 'transactions.read']);
     project('links');
