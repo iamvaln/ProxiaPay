@@ -19,7 +19,7 @@ afterAll(() => t.close());
 beforeEach(() => t.reset());
 
 const client = { address: '10.0.0.1', description: 'test' };
-const auth = () => new AdminAuthService(t.db, t.app.get(CryptoService), t.app.get(SettingsService), t.app.get(AuditService), { SANDBOX_ANY_SECOND_FACTOR: false });
+const auth = () => new AdminAuthService(t.db, t.app.get(CryptoService), t.app.get(SettingsService), t.app.get(AuditService), { SANDBOX_ANY_SECOND_FACTOR: false, PROXIAPAY_ENV: 'sandbox' });
 const authorisation = () => new AuthorisationService(t.db);
 const controller = () => new ConsoleAuthController(t.db, { TRUSTED_PROXY_HOPS: 0, NODE_ENV: 'test', PROXIAPAY_ENV: 'sandbox' }, auth(), t.app.get(SettingsService), {} as ConfirmationService);
 

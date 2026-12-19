@@ -12,8 +12,8 @@ afterAll(() => t.close());
 beforeEach(() => t.reset());
 
 const client = { address: '10.0.0.1', description: 'test' };
-const service = (anySecondFactor: boolean) =>
-  new AdminAuthService(t.db, t.app.get(CryptoService), t.app.get(SettingsService), t.app.get(AuditService), { SANDBOX_ANY_SECOND_FACTOR: anySecondFactor });
+const service = (anySecondFactor: boolean, environment: 'production' | 'sandbox' = 'sandbox') =>
+  new AdminAuthService(t.db, t.app.get(CryptoService), t.app.get(SettingsService), t.app.get(AuditService), { SANDBOX_ANY_SECOND_FACTOR: anySecondFactor, PROXIAPAY_ENV: environment });
 
 async function signedIn(auth: AdminAuthService) {
   const admin = await t.admin();
@@ -23,6 +23,18 @@ async function signedIn(auth: AdminAuthService) {
 }
 
 describe('the second factor', () => {
+  it('names the authenticator entry after the environment, so production and sandbox codes cannot be mixed up', async () => {
+    for (const [environment, issuer] of [['production', 'ProxiaPay'], ['sandbox', 'ProxiaPay Sandbox']] as const) {
+      await t.reset();
+      const auth = service(false, environment);
+      const s = await signedIn(auth);
+      const { uri } = await auth.beginTotpEnrolment(s.principal);
+      const url = new URL(uri);
+      expect(url.searchParams.get('issuer')).toBe(issuer);
+      expect(decodeURIComponent(url.pathname)).toMatch(new RegExp(`^//?${issuer}:`));
+    }
+  });
+
   it('requires enrolment and a real code by default', async () => {
     const auth = service(false);
     const s = await signedIn(auth);
