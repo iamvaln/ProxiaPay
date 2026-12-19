@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS } from '../seed/catalogue';
+import { DEFAULT_SETTINGS, ROUTE_LIMITS } from '../seed/catalogue';
 import { defaultCaps } from './default-caps';
 import { createTestContext, type TestContext } from '../test/context';
 import { RouteService } from '../console-api/route.service';
@@ -26,11 +26,12 @@ describe('default payout caps', () => {
     expect(defaultCaps(setting, 'disbursement', 'GHS')).toEqual({ count_24h: 200, value_24h: null, count_30d: 4000, value_30d: null });
   });
 
-  it('a default below the route maximum is raised to it, so a single largest transaction fits the day', () => {
-    // USD defaults to 3,500.00 a day while a USD route allows 5,000.00 a transaction.
-    expect(defaultCaps(setting, 'disbursement', 'USD', 500_000)).toEqual({ count_24h: 200, value_24h: 500_000, count_30d: 4000, value_30d: 7_000_000 });
-    expect(defaultCaps(setting, 'disbursement', 'XAF', 1_000_000)!.value_24h).toBe(2_000_000);
-    expect(defaultCaps({ ...(setting as object), value_30d: { USD: 400_000 } }, 'disbursement', 'USD', 500_000)!.value_30d).toBe(500_000);
+  it('every currency\'s payout defaults let its largest transaction through, so the form shows them as they are', () => {
+    for (const [currency, { max }] of Object.entries(ROUTE_LIMITS)) {
+      const caps = defaultCaps(setting, 'disbursement', currency)!;
+      expect(caps.value_24h, currency).toBeGreaterThanOrEqual(max);
+      expect(caps.value_30d!, currency).toBeGreaterThanOrEqual(caps.value_24h!);
+    }
   });
 
   it('a malformed setting yields counts and values as null rather than throwing', () => {

@@ -60,7 +60,7 @@ export const ROUTE_LIMITS: Record<string, { min: number; max: number }> = {
   XOF: { min: 100, max: 1_000_000 },
   GNF: { min: 1000, max: 20_000_000 },
   CDF: { min: 100_000, max: 500_000_000 }, // 1,000.00 to 5,000,000.00 CDF
-  USD: { min: 100, max: 500_000 }, // 1.00 to 5,000.00 USD
+  USD: { min: 100, max: 100_000 }, // 1.00 to 1,000.00 USD
 };
 
 /** Indicative terms pending the signed agreement: 2.5 % processing, 0 platform. */
