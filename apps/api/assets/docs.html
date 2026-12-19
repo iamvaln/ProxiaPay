@@ -163,7 +163,7 @@
       <h3>What each of these is</h3>
       <ul>
         <li><b>Credentials</b> — a key (<code>pk_test_…</code> in sandbox, <code>pk_live_…</code> in production) and a secret. A project holds one primary credential; issuing a secondary begins a rotation, and revoking the old one ends it. Issuing takes a confirmation code on the administrator's side, so it cannot happen by accident.</li>
-        <li><b>Routes granted</b> — a route is one country, one payment method, one currency, one direction. You can only pay on routes your project has been entitled to; each entitlement carries its own limits, velocity caps and fee terms, which you read from <a href="#settings">settings</a> rather than from this card.</li>
+        <li><b>Routes granted</b> — a route is one country, one payment method, one currency, one direction. You can only pay on routes your project has been entitled to; each entitlement carries its own amount limits and fee terms, which you read from <a href="#settings">settings</a> rather than from this card.</li>
         <li><b>Declared origins</b> — the addresses or ranges your product calls from. Production refuses any other origin before it even looks at your credentials. Sandbox does not require one.</li>
         <li><b>Notification address</b> — where events are delivered. An administrator sets it; a credential cannot. Its signing secret is shown once at that moment.</li>
       </ul>
@@ -185,7 +185,7 @@
 <pre><code>GET {{SERVER}}/settings
 Authorization: Bearer pt_…
 If-None-Match: "…"        ← optional; a 304 costs nothing</code></pre>
-      <p>The response lists, for every route your project holds: country, currency with its decimal exponent, payment method, direction, both fee rates with who bears them, amount limits, velocity caps and the payer action the route requires. Build your payment screens from this; nothing in your configuration should duplicate it.</p>
+      <p>The response lists, for every route your project holds: country, currency with its decimal exponent, payment method, direction, both fee rates with who bears them, amount limits and the payer action the route requires. Build your payment screens from this; nothing in your configuration should duplicate it.</p>
       <p>Amounts everywhere are integers in minor units. XAF, XOF and GNF have no decimals — 1 000 XAF is <code>1000</code>. CDF and USD have two — 10.50 USD is <code>1050</code>. A decimal amount is refused with <code>AMOUNT_INVALID</code>, never rounded.</p>
     </section>
 

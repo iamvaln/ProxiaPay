@@ -22,7 +22,7 @@ Origin is checked before credentials. In production, calls must come from an add
 GET /v1/settings
 ```
 
-returns the countries, currencies (with their decimal exponent), payment methods, directions, fee rates and bearers, limits, velocity caps and payer action for every route your project holds. Build payment screens from this. The response carries `ETag`; send `If-None-Match` and a `304` costs nothing.
+returns the countries, currencies (with their decimal exponent), payment methods, directions, fee rates and bearers, amount limits and payer action for every route your project holds. Build payment screens from this. The response carries `ETag`; send `If-None-Match` and a `304` costs nothing.
 
 Amounts everywhere are integers in the currency's minor units. XAF, XOF and GNF have none (1000 XAF is `1000`); CDF and USD have two (10.50 USD is `1050`). A decimal is refused, not rounded.
 
