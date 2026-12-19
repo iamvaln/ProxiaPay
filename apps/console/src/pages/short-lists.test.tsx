@@ -162,7 +162,7 @@ describe('treasury lists', () => {
 });
 
 describe('a project’s lists', () => {
-  const ent = { id: 'e1', route_id: 'r1', country_code: 'CM', payment_method_code: 'MOMO', direction: 'collection', currency_code: 'XAF', active: true, sequence: 2, minimum_amount: null, maximum_amount: null, route_minimum: 100, route_maximum: 900, count_24h: 5, count_30d: 50, processing_fee_bps: 120, route_processing_fee_bps: 150, platform_fee_bps: null, route_platform_fee_bps: 50, processing_fee_bearer: null, route_processing_fee_bearer: 'project', platform_fee_bearer: null, route_platform_fee_bearer: 'project', history: [{ sequence: 1, valid_from: '2026-10-01T00:00:00Z', author: 'Ada', note: 'seed' }] };
+  const ent = { id: 'e1', route_id: 'r1', country_code: 'CM', payment_method_code: 'MOMO', direction: 'collection', currency_code: 'XAF', active: true, sequence: 2, minimum_amount: null, maximum_amount: null, route_minimum: 100, route_maximum: 900, count_24h: 5, value_24h: 200_000, count_30d: 50, value_30d: null, processing_fee_bps: 120, route_processing_fee_bps: 150, platform_fee_bps: null, route_platform_fee_bps: 50, processing_fee_bearer: null, route_processing_fee_bearer: 'project', platform_fee_bearer: null, route_platform_fee_bearer: 'project', history: [{ sequence: 1, valid_from: '2026-10-01T00:00:00Z', author: 'Ada', note: 'seed' }] };
   it('entitlements can be deactivated only while active, and by who may', () => {
     const d = entitlementList({ t: fr, has: () => true, reload: none, id: 'p' }).actions![0]!;
     expect(d.label).toBe('Désactiver');
@@ -175,7 +175,7 @@ describe('a project’s lists', () => {
     const usd = wrap(<>{entitlementList({ t: fr, has: () => true, reload: none, id: 'p' }).summary!({ ...ent, currency_code: 'USD', minimum_amount: 150, route_maximum: 12345 })}</>);
     expect(usd).toContain('1.50');
     expect(usd).toContain('123.45');
-    for (const s of ['5/24h', '1.2%', 'Historique des versions', 'seed']) expect(out).toContain(s);
+    for (const s of ['5 · ', '200', '/24h', '50 · ouvert /30d', '1.2%', 'Historique des versions', 'seed']) expect(out).toContain(s);
   });
   it('origins are removed through the permission, the latest first', () => {
     const cfg = originList({ t: fr, has: (p) => p === 'projects.origins', reload: none, id: 'p' });
