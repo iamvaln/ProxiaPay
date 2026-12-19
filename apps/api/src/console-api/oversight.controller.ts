@@ -68,7 +68,7 @@ export class OversightController {
   @Get('alerts/:id')
   @RequirePermission('oversight.alerts.read')
   async alert(@Param('id') id: string) {
-    const alert = await this.db.selectFrom('alert').selectAll().where('id', '=', id).executeTakeFirst();
+    const alert = await this.db.selectFrom('alert as a').leftJoin('administrator as c', 'c.id', 'a.cleared_by').selectAll('a').select('c.name as cleared_by_name').where('a.id', '=', id).executeTakeFirst();
     if (!alert) throw new PlatformError('NOT_FOUND', 'No such alert.');
     return { alert };
   }
@@ -86,6 +86,16 @@ export class OversightController {
   @RequirePermission('oversight.alerts.acknowledge')
   async acknowledge(@Param('id') id: string, @Req() req: ConsoleRequest) {
     await this.alerts.acknowledge(id, req.principal.administratorId);
+    return { ok: true };
+  }
+
+  /** For a condition that never reports itself gone; the note says why. */
+  @Post('alerts/:id/close')
+  @HttpCode(200)
+  @RequirePermission('oversight.alerts.close')
+  async close(@Param('id') id: string, @Body() body: unknown, @Req() req: ConsoleRequest) {
+    const { note } = parseBody(z.object({ note: z.string().trim().min(1).max(512) }), body);
+    await this.alerts.close(id, req.principal.administratorId, note);
     return { ok: true };
   }
 

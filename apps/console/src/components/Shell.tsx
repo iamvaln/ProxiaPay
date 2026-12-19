@@ -33,7 +33,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div className="shell">
         <nav className="side">
           <div className="brand"><Lockup size={22} /><EnvChip environment={me.environment} /></div>
-          <ClientSwitcher />
           {areas.filter((a) => a.show).map((a) => <NavLink key={a.to} to={a.to} end={a.to === '/'}>{a.label}</NavLink>)}
           <div className="foot">
             {me.administrator.name}<br />
@@ -46,6 +45,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <form style={{ flex: 1, display: 'flex' }} onSubmit={(e) => { e.preventDefault(); if (q.trim()) nav(`/search?q=${encodeURIComponent(q.trim())}`); }}>
               <input placeholder={t('search.placeholder')} value={q} onChange={(e) => setQ(e.target.value)} />
             </form>
+            <ClientSwitcher />
           </header>
           {children}
         </main>

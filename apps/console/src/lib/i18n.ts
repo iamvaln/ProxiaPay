@@ -2,7 +2,7 @@ export type Lang = 'en' | 'fr';
 
 /** Interface text in both languages (console spec 3.3). Content people entered is never translated. */
 const STRINGS: Record<string, { en: string; fr: string }> = {
-  'nav.team': { en: 'Team', fr: 'Équipe' }, 'nav.account': { en: 'Account', fr: 'Compte' }, 'nav.client': { en: 'Client', fr: 'Client' }, 'nav.super_admin': { en: 'Super admin', fr: 'Super admin' },
+  'nav.team': { en: 'Team', fr: 'Équipe' }, 'nav.account': { en: 'Account', fr: 'Compte' }, 'nav.workspace': { en: 'Workspace', fr: 'Espace' }, 'nav.platform': { en: 'Platform', fr: 'Plateforme' },
   'account.title': { en: 'Account', fr: 'Compte' }, 'account.password': { en: 'Change password', fr: 'Changer le mot de passe' },
   'account.current': { en: 'Current password', fr: 'Mot de passe actuel' }, 'account.new': { en: 'New password', fr: 'Nouveau mot de passe' },
   'account.confirm': { en: 'Confirm the new password', fr: 'Confirmer le nouveau mot de passe' },
@@ -239,6 +239,10 @@ const STRINGS: Record<string, { en: string; fr: string }> = {
   'l.entry_none': { en: 'No entry on this account.', fr: 'Aucune écriture sur ce compte.' },
   'l.entry_why': { en: 'Entries appear as collections settle, funds are transferred or capital is posted.', fr: 'Les écritures apparaissent quand des encaissements sont réglés, des fonds transférés ou du capital comptabilisé.' },
   'l.acknowledge': { en: 'Acknowledge', fr: 'Acquitter' },
+  'l.close_alert': { en: 'Close the alert', fr: 'Fermer l\'alerte' }, 'l.close': { en: 'Close', fr: 'Fermer' },
+  'l.close_why': { en: 'Why close it', fr: 'Pourquoi la fermer' },
+  'l.close_hint': { en: 'For a condition that will not report itself gone. Seen again, it raises a new alert.', fr: 'Pour une condition qui ne signalera pas d\'elle-même sa fin. Si elle revient, une nouvelle alerte est levée.' },
+  'l.closed_by': { en: 'Closed by', fr: 'Fermée par' }, 'l.close_note': { en: 'Note', fr: 'Note' },
   'l.act': { en: 'Act', fr: 'Agir' },
   'l.last_seen': { en: 'Last seen', fr: 'Dernière occurrence' },
   'l.acknowledged_at': { en: 'Acknowledged', fr: 'Acquittée' },

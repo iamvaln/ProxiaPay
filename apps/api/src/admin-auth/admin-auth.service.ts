@@ -40,7 +40,7 @@ export class AdminAuthService {
     private readonly crypto: CryptoService,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
-    @Inject(CONFIG) private readonly config: Pick<AppConfig, 'SANDBOX_ANY_SECOND_FACTOR'>,
+    @Inject(CONFIG) private readonly config: Pick<AppConfig, 'SANDBOX_ANY_SECOND_FACTOR' | 'PROXIAPAY_ENV'>,
   ) {}
 
   async createAdministrator(exec: Executor, input: { name: string; email: string; password: string; language?: 'en' | 'fr'; createdBy?: string | null; context?: Record<string, unknown> }): Promise<{ id: string }> {
@@ -114,7 +114,9 @@ export class AdminAuthService {
     if (admin.totp_enrolled_at) throw new PlatformError('CONFLICT', 'A second factor is already enrolled.');
     const secret = generateTotpSecret();
     await this.db.updateTable('administrator').set({ totp_secret_ciphertext: this.crypto.seal(secret, `totp:${principal.administratorId}`) }).where('id', '=', principal.administratorId).execute();
-    return { secret, uri: totpUri('ProxiaPay', admin.email, secret) };
+    // Production and sandbox enrol the same address: the entry's name tells them apart in the authenticator application.
+    const issuer = this.config.PROXIAPAY_ENV === 'production' ? 'ProxiaPay' : 'ProxiaPay Sandbox';
+    return { secret, uri: totpUri(issuer, admin.email, secret) };
   }
 
   /** Completes the second factor for a session, whether verifying an enrolled authenticator or finishing enrolment. */
