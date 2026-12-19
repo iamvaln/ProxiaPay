@@ -18,13 +18,14 @@ const auditOf = (subjectId: string) =>
   t.db.selectFrom('audit_record').select(['action', 'actor_id', 'context', 'new_state']).where('subject_id', '=', subjectId).orderBy('id').execute();
 
 describe('the operator context of a CLI', () => {
-  it('names the script, the release, the account on the host and where the SSH session comes from', () => {
-    expect(context).toEqual({ channel: 'cli', script: 'create-admin', release: 'v1.2.1', os_user: 'deploy', ssh_client_ip: '41.202.10.20', ssh_client_port: 51234 });
+  it('names the script, and keeps apart as declared the release, the account on the host and where the SSH session comes from', () => {
+    expect(context).toEqual({ channel: 'cli', script: 'create-admin', declared: { release: 'v1.2.1', os_user: 'deploy', ssh_client_ip: '41.202.10.20', ssh_client_port: 51234 } });
   });
 
   it('falls back on the shell variables when run outside a container, and leaves out what it does not know', () => {
-    expect(cliContext('create-admin', { USER: 'valentine' })).toEqual({ channel: 'cli', script: 'create-admin', os_user: 'valentine' });
-    expect(cliContext('create-admin', { SSH_CONNECTION: '10.0.0.5 40000 10.0.0.1 22', OPERATOR_SSH: '' })).toEqual({ channel: 'cli', script: 'create-admin', ssh_client_ip: '10.0.0.5', ssh_client_port: 40000 });
+    expect(cliContext('create-admin', { USER: 'valentine' })).toEqual({ channel: 'cli', script: 'create-admin', declared: { os_user: 'valentine' } });
+    expect(cliContext('create-admin', { SSH_CONNECTION: '10.0.0.5 40000 10.0.0.1 22', OPERATOR_SSH: '' })).toEqual({ channel: 'cli', script: 'create-admin', declared: { ssh_client_ip: '10.0.0.5', ssh_client_port: 40000 } });
+    expect(cliContext('create-admin', {})).toEqual({ channel: 'cli', script: 'create-admin' });
   });
 });
 

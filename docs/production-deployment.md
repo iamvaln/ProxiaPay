@@ -449,14 +449,15 @@ the Projects page.
 
 `0006_audit_context.sql` adds `audit_record.context`, a free-form `jsonb`, null for a change
 made in the console (its session already says who and from where). A CLI run on the host
-fills it with what it can say of itself: `channel: "cli"`, the script, the release
-(`PROXIAPAY_RELEASE`), the account on the host (`OPERATOR_USER`) and the SSH client address
-and port (`OPERATOR_SSH`). The `migrate` service takes these three from the shell that runs
-`docker compose`, so the `dc` alias passes them with nothing to add. The console shows the
-context under **Origin** in Oversight → Audit.
+fills it with `channel: "cli"` and the script, which the script knows itself, and under
+`declared` what the operator's shell says of itself: the release (`PROXIAPAY_RELEASE`), the
+account on the host (`OPERATOR_USER`) and the SSH client address and port (`OPERATOR_SSH`).
+The `migrate` service takes these three from the shell that runs `docker compose`, so the
+`dc` alias passes them with nothing to add. The console shows the context under **Origin**
+in Oversight → Audit, the `declared` part labelled "declared, unverified".
 
-It is declarative: anyone with a shell on the VPS could set them. The SSH client address and
-port lead to the key that opened the session, in the VPS's sshd log
+Nothing under `declared` is verified: anyone with a shell on the VPS could set it. The SSH
+client address and port lead to the key that opened the session, in the VPS's sshd log
 (`journalctl -u ssh`, as root).
 
 ## Adding an administrator

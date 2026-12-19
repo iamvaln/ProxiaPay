@@ -262,6 +262,8 @@ const STRINGS: Record<string, { en: string; fr: string }> = {
   'l.origin_account': { en: 'account {user}', fr: 'compte {user}' },
   'l.origin_ssh': { en: 'SSH from {from}', fr: 'SSH depuis {from}' },
   'l.origin_bootstrap': { en: 'first administrator', fr: 'premier administrateur' },
+  'l.origin_declared': { en: 'declared, unverified:', fr: 'déclaré, non vérifié :' },
+  'l.origin_declared_why': { en: 'Set by the shell that ran the command; anyone with a shell on the server could set it. The sshd log on the server shows which key opened the session.', fr: 'Fourni par le shell qui a lancé la commande : quiconque a un shell sur le serveur pourrait le fixer. Le log sshd du serveur montre quelle clé a ouvert la session.' },
   'l.via_terminal': { en: 'via the terminal', fr: 'via le terminal' },
   'l.before': { en: 'Before', fr: 'Avant' },
   'l.after': { en: 'After', fr: 'Après' },

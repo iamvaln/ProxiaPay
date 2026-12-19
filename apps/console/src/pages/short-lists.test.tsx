@@ -249,7 +249,7 @@ describe('the audit trail', () => {
   const record = (o: Record<string, unknown> = {}) => ({ id: 1, occurred_at: '2026-12-19T08:00:00Z', actor_id: 'v', actor_name: 'Valentine', action: 'administrator.create', subject_type: 'administrator', subject_id: 'f', prior_state: null, new_state: { name: 'Franck' }, approver_name: null, context: null, ...o });
   const cfg = auditList({ t: fr, admins: [] });
   const cell = (r: Record<string, unknown>, key: string) => wrap(<>{cfg.columns.find((c) => c.key === key)!.render(r)}</>);
-  const cli = { channel: 'cli', script: 'create-admin', release: 'v1.2.1', os_user: 'deploy', ssh_client_ip: '41.202.10.20', ssh_client_port: 51234 };
+  const cli = { channel: 'cli', script: 'create-admin', declared: { release: 'v1.2.1', os_user: 'deploy', ssh_client_ip: '41.202.10.20', ssh_client_port: 51234 } };
 
   it('says a change made from the console came from the console', () => {
     expect(wrap(<>{cfg.summary!(record())}</>)).toContain('Console');
@@ -258,6 +258,9 @@ describe('the audit trail', () => {
   it('shows where a CLI run came from: script, release, account on the host and SSH address', () => {
     const out = wrap(<>{cfg.summary!(record({ context: cli }))}</>);
     for (const s of ['Origine', 'Terminal du serveur', 'create-admin', 'v1.2.1', 'deploy', '41.202.10.20:51234']) expect(out).toContain(s);
+    // What the operator's shell said of itself is labelled as such, after what the script itself knows.
+    expect(out).toMatch(/create-admin.*déclaré, non vérifié.*v1\.2\.1/);
+    expect(wrap(<>{cfg.summary!(record({ context: { channel: 'cli', script: 'create-admin' } }))}</>)).not.toContain('déclaré');
     expect(cell(record({ context: cli }), 'actor')).toContain('Valentine');
     expect(cell(record({ context: cli }), 'actor')).toContain('terminal');
   });
