@@ -235,3 +235,8 @@ fieldset legend { font-weight: 600; padding: 0 4px; }
 .caps-grid th { text-align: left; font-weight: 500; padding: 4px 10px 4px 0; white-space: nowrap; }
 .caps-grid td { padding: 4px 8px 4px 0; }
 .caps-grid input { width: 100%; min-width: 9em; }
+/* Closing an alert by hand: the note, then the button. */
+.close-alert { display: grid; gap: 6px; max-width: 560px; margin: 16px 0 8px; }
+.close-alert label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
+.close-alert p { margin: 0; }
+.close-alert button { justify-self: start; }

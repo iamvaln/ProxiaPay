@@ -5,6 +5,8 @@ import { DB_TOKEN, type Db, type Executor } from '../db/database';
 import { log } from '../logging/logger';
 import { SettingsService } from '../settings/settings.service';
 import { Mailer } from './mailer';
+import { AuditService } from '../audit/audit.service';
+import { PlatformError, fieldInvalid } from '../common/errors';
 
 export type AlertCategory = 'treasury' | 'service_health' | 'reconciliation' | 'security';
 export type AlertSeverity = 'informational' | 'warning' | 'critical';
@@ -39,6 +41,7 @@ export class AlertService {
     @Inject(CONFIG) private readonly config: Pick<AppConfig, 'ALERT_EMAIL' | 'PROXIAPAY_ENV'>,
     private readonly settings: SettingsService,
     private readonly mailer: Mailer,
+    private readonly audit: AuditService,
   ) {}
 
   async raise(input: RaiseInput, exec: Executor = this.db): Promise<{ id: string; created: boolean }> {
@@ -85,6 +88,24 @@ export class AlertService {
     await exec.updateTable('alert').set({ status: 'cleared', cleared_at: sql`now()` }).where('id', '=', existing.id).execute();
     await this.notify(exec, existing.id, 'cleared');
     return true;
+  }
+
+  /**
+   * Closes an open or acknowledged alert by hand, for a condition that never reports itself gone. The alert keeps who
+   * closed it and the note, the closure is audited, and the groups hear of it as of any clearance. Seen again, the
+   * condition raises a new alert.
+   */
+  async close(alertId: string, administratorId: string, note: string): Promise<void> {
+    const reason = note.trim();
+    if (reason.length === 0 || reason.length > 512) throw fieldInvalid('note', 'Say why the alert is closed, in at most 512 characters.');
+    await this.db.transaction().execute(async (tx) => {
+      const alert = await tx.selectFrom('alert').select(['id', 'status']).where('id', '=', alertId).forUpdate().executeTakeFirst();
+      if (!alert) throw new PlatformError('NOT_FOUND', 'No such alert.');
+      if (alert.status === 'cleared') throw new PlatformError('CONFLICT', 'The alert is already cleared.');
+      await tx.updateTable('alert').set({ status: 'cleared', cleared_at: sql`now()`, cleared_by: administratorId, clearance_note: reason }).where('id', '=', alertId).execute();
+      await this.audit.record(tx, { actorId: administratorId, action: 'alert.close', subjectType: 'alert', subjectId: alertId, prior: { status: alert.status }, next: { status: 'cleared', note: reason } });
+      await this.notify(tx, alertId, 'cleared');
+    });
   }
 
   async acknowledge(alertId: string, administratorId: string): Promise<void> {

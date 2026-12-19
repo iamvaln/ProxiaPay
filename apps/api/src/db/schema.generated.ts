@@ -67,6 +67,8 @@ export interface Alert {
   action_reference: string;
   category: string;
   cleared_at: Timestamp | null;
+  cleared_by: string | null;
+  clearance_note: string | null;
   detail: Generated<Json>;
   escalated_at: Timestamp | null;
   fingerprint: string;
