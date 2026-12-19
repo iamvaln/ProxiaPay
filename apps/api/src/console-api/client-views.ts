@@ -41,7 +41,8 @@ export interface ClientRoute {
   currency: string;
   active: boolean;
   fees: { processing_bps: number; processing_fixed: number; processing_bearer: string; platform_bps: number; platform_fixed: number; platform_bearer: string };
-  limits: { minimum_amount: number; maximum_amount: number; count_24h: number; value_24h: number; count_30d: number; value_30d: number };
+  /** The amount bounds only: velocity caps are the platform's own (spec 3.4) and never reach a client. */
+  limits: { minimum_amount: number; maximum_amount: number };
 }
 
 export interface ClientProjectDetail {
@@ -119,7 +120,7 @@ export function clientRoute(g: GrantedRoute): ClientRoute {
       processing_bps: terms.processing.bps, processing_fixed: terms.processing.fixed, processing_bearer: terms.processingBearer,
       platform_bps: terms.platform.bps, platform_fixed: terms.platform.fixed, platform_bearer: terms.platformBearer,
     },
-    limits: { minimum_amount: limits.minimum, maximum_amount: limits.maximum, count_24h: limits.count24h, value_24h: limits.value24h, count_30d: limits.count30d, value_30d: limits.value30d },
+    limits: { minimum_amount: limits.minimum, maximum_amount: limits.maximum },
   };
 }
 

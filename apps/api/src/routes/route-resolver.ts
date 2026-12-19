@@ -6,6 +6,8 @@ import type { DB } from '../db/schema.generated';
 import type { Selectable } from 'kysely';
 import { bpsToPercent, computeFee, compose, type Bearer, type Direction, type FeeTerms } from '../money/money';
 import { sum } from '../money/money';
+import { AlertService } from '../alerts/alert.service';
+import { log } from '../logging/logger';
 
 export type RouteVersionRow = Selectable<DB['route_version']>;
 export type EntitlementVersionRow = Selectable<DB['entitlement_version']>;
@@ -23,10 +25,11 @@ export interface ResolvedTerms {
 export interface ResolvedLimits {
   minimum: number;
   maximum: number;
-  count24h: number;
-  value24h: number;
-  count30d: number;
-  value30d: number;
+  /** A cap left empty (null) is open: no cap applies. */
+  count24h: number | null;
+  value24h: number | null;
+  count30d: number | null;
+  value30d: number | null;
   sources: Record<string, 'entitlement' | 'route'>;
 }
 
@@ -59,7 +62,8 @@ export interface Figures {
  */
 @Injectable()
 export class RouteResolver {
-  constructor(@Inject(DB_TOKEN) private readonly db: Db) {}
+  private readonly logger = log('routes');
+  constructor(@Inject(DB_TOKEN) private readonly db: Db, private readonly alerts: AlertService) {}
 
   async resolve(exec: Executor, input: { projectId: string; direction: Direction; country: string; currency: string; paymentMethod: string; amount: number }): Promise<Resolution> {
     const country = await exec.selectFrom('country').selectAll().where('code', '=', input.country).executeTakeFirst();
@@ -173,25 +177,66 @@ export class RouteResolver {
   /**
    * Velocity caps, evaluated under a lock on the entitlement so simultaneous confirmations cannot
    * each observe the same remaining allowance (spec 15.4). Succeeded and in-flight transactions
-   * consume a cap; failed and expired ones release it.
+   * consume a cap; failed and expired ones release it. An empty cap is open. Caps are the
+   * platform's own (spec 3.4): a refusal tells the project only when the window frees, and the
+   * cap reached is raised as an alert to the platform, cleared by the next transaction let through.
    */
   async checkVelocity(tx: Tx, resolution: Resolution, amount: number): Promise<void> {
     await advisoryLock(tx, 'entitlement', resolution.entitlement.id);
-    const projectId = await tx.selectFrom('entitlement').select('project_id').where('id', '=', resolution.entitlement.id).executeTakeFirstOrThrow();
+    const projectId = (await tx.selectFrom('entitlement').select('project_id').where('id', '=', resolution.entitlement.id).executeTakeFirstOrThrow()).project_id;
     for (const [window, interval, countCap, valueCap] of [
       ['24h', sql`interval '24 hours'`, resolution.limits.count24h, resolution.limits.value24h],
       ['30d', sql`interval '30 days'`, resolution.limits.count30d, resolution.limits.value30d],
     ] as const) {
+      if (countCap == null && valueCap == null) continue;
       const { rows } = await sql<{ n: number; total: number; oldest: Date | null }>`
         select count(*)::int as n, coalesce(sum(requested_amount), 0)::bigint as total, min(created_at) as oldest
           from transaction
-         where project_id = ${projectId.project_id} and route_id = ${resolution.route.id}
+         where project_id = ${projectId} and route_id = ${resolution.route.id}
            and created_at > now() - ${interval}
            and state in ('created', 'action_required', 'submitted', 'processing', 'succeeded', 'undetermined')`.execute(tx);
       const { n, total, oldest } = rows[0]!;
-      const resetsAt = oldest ? new Date(oldest.getTime() + (window === '24h' ? 24 * 3600_000 : 30 * 24 * 3600_000)) : new Date();
-      if (n + 1 > countCap) throw new PlatformError('VELOCITY_COUNT_EXCEEDED', `The ${window} transaction count cap is reached.`, { details: { window, cap: countCap, resets_at: resetsAt.toISOString() } });
-      if (sum(total, amount) > valueCap) throw new PlatformError('VELOCITY_VALUE_EXCEEDED', `The ${window} transaction value cap is reached.`, { details: { window, cap: valueCap, currency: resolution.currency.code, resets_at: resetsAt.toISOString() } });
+      const resetsAt = (oldest ? new Date(oldest.getTime() + (window === '24h' ? 24 * 3600_000 : 30 * 24 * 3600_000)) : new Date()).toISOString();
+      const reached = countCap != null && n + 1 > countCap
+        ? { code: 'VELOCITY_COUNT_EXCEEDED' as const, cap: countCap, used: n, kind: 'count' }
+        : valueCap != null && sum(total, amount) > valueCap ? { code: 'VELOCITY_VALUE_EXCEEDED' as const, cap: valueCap, used: Number(total), kind: 'value' } : null;
+      if (!reached) continue;
+      await this.raiseCapAlert(resolution, projectId, window, { kind: reached.kind, cap: reached.cap, used: reached.used, requested: amount, resets_at: resetsAt });
+      throw new PlatformError(reached.code, `The ${window} transaction ${reached.kind} cap is reached.`, { details: { resets_at: resetsAt } });
+    }
+    await this.clearCapAlerts(resolution.entitlement.id);
+  }
+
+  private static capFingerprint(entitlementId: string, window: '24h' | '30d') {
+    return `velocity:${entitlementId}:${window}`;
+  }
+
+  /** Raised outside the confirming transaction, which rolls back on the refusal; a failure here never changes the refusal. */
+  private async raiseCapAlert(resolution: Resolution, projectId: string, window: '24h' | '30d', figures: { kind: string; cap: number; used: number; requested: number; resets_at: string }) {
+    const payout = resolution.route.direction === 'disbursement';
+    const { countryCode, paymentMethodCode, currencyCode, direction } = resolution.route;
+    try {
+      await this.alerts.raise({
+        category: payout ? 'security' : 'service_health',
+        severity: payout ? 'critical' : 'warning',
+        subjectType: 'entitlement',
+        subjectReference: resolution.entitlement.id,
+        projectId,
+        fingerprint: RouteResolver.capFingerprint(resolution.entitlement.id, window),
+        title: `${window} ${figures.kind} cap reached on ${countryCode} ${paymentMethodCode} ${currencyCode} ${direction}`,
+        detail: { window, ...figures, currency: currencyCode, direction },
+        actionReference: `/projects/${projectId}?tab=routes`,
+      });
+    } catch (e) {
+      this.logger.warn({ entitlement_id: resolution.entitlement.id, window, err: e }, 'velocity cap alert failed');
+    }
+  }
+
+  private async clearCapAlerts(entitlementId: string) {
+    try {
+      for (const window of ['24h', '30d'] as const) await this.alerts.clear(RouteResolver.capFingerprint(entitlementId, window));
+    } catch (e) {
+      this.logger.warn({ entitlement_id: entitlementId, err: e }, 'velocity cap alert clear failed');
     }
   }
 
@@ -235,7 +280,6 @@ export class RouteResolver {
           },
           minimum_amount: limits.minimum, maximum_amount: limits.maximum,
           payer_action: r.otp_required ? 'code' : r.browser_required ? 'browser' : 'none',
-          velocity: { count_24h: limits.count24h, value_24h: limits.value24h, count_30d: limits.count30d, value_30d: limits.value30d },
         };
       });
     const currencies = [...new Map(rows.map((r) => [r.currency_code, { code: r.currency_code, exponent: r.exponent }])).values()];

@@ -4,6 +4,7 @@ import { del, get, post, put, type ApiError } from '../lib/api';
 import { useSession, useT } from '../lib/session';
 import { Amount, ConfirmedAction, Empty, ErrorLine, NeedsPermission, Pill, SubmitForm, Tag, When, useLoad } from '../components/common';
 import { SecretOnce } from '../components/SecretOnce';
+import { figureOf, toMinor } from '../lib/format';
 import { DataTable, SummaryGrid, type Column, type DataTableProps, type RowAction } from '../components/table/DataTable';
 import { chip, fetchPage, periodFilter, useReload, useTab, yesNo } from './list-support';
 import { TransactionTable } from './Transactions';
@@ -69,11 +70,14 @@ export function entitlementList({ t, has, reload, id }: { t: Tr; has: (p: string
     { key: 'active', label: t('col.active'), render: (e) => <Pill value={e.active ? 'active' : 'suspended'} /> },
     { key: 'version', label: t('col.version'), align: 'end', sortValue: (e) => e.sequence ?? 0, render: (e) => `#${e.sequence}` },
   ];
+  // An empty cap is open: no ceiling applies.
+  const capCount = (n: number | null) => (n == null ? t('grant.open') : n.toLocaleString());
+  const capValue = (v: number | null, currency: string) => (v == null ? t('grant.open') : <Amount minor={v} currency={currency} />);
   const override = (own: number | null | undefined, route: number) => (own != null ? <><b>{pct(own)}</b> <span className="muted">({t('l.route_own')} {pct(route)})</span></> : pct(route));
   const summary = (e: Row) => (
     <SummaryGrid items={[
       { label: t('l.limits'), value: <><Amount minor={e.minimum_amount ?? e.route_minimum} currency={e.currency_code} />–<Amount minor={e.maximum_amount ?? e.route_maximum} currency={e.currency_code} /></> },
-      { label: t('l.velocity'), value: `${e.count_24h}/24h · ${e.count_30d}/30d` },
+      { label: t('l.velocity'), value: <>{capCount(e.count_24h)} · {capValue(e.value_24h, e.currency_code)} /24h — {capCount(e.count_30d)} · {capValue(e.value_30d, e.currency_code)} /30d</> },
       { label: t('l.processing_fee'), value: override(e.processing_fee_bps, e.route_processing_fee_bps) },
       { label: t('l.platform_fee'), value: override(e.platform_fee_bps, e.route_platform_fee_bps) },
       { label: t('l.bearers'), value: `${e.processing_fee_bearer ?? e.route_processing_fee_bearer} / ${e.platform_fee_bearer ?? e.route_platform_fee_bearer}` },
@@ -230,26 +234,71 @@ function OriginsTab({ data, id, reload }: { data: Project; id: string; reload: (
   );
 }
 
-const EMPTY_GRANT = { route_id: '', count_24h: '', value_24h: '', count_30d: '', value_30d: '', processing_fee_bps: '', platform_fee_bps: '', processing_fee_bearer: '', platform_fee_bearer: '', note: '', accept_shortfall: false };
+const EMPTY_GRANT = {
+  route_id: '', minimum_amount: '', maximum_amount: '', count_24h: '', value_24h: '', count_30d: '', value_30d: '',
+  processing_fee_bps: '', platform_fee_bps: '', processing_fee_bearer: '', platform_fee_bearer: '', note: '', accept_shortfall: false,
+};
+type Grant = typeof EMPTY_GRANT;
+type Cap = 'count_24h' | 'value_24h' | 'count_30d' | 'value_30d';
 const BEARERS = ['counterparty', 'project'] as const;
 
+/** Minor units as typed in the currency, without grouping, and without decimals that are all zero. */
+const typed = (minor: number | null | undefined, exp: number) => (minor == null ? '' : figureOf(minor, exp).replace(/,/g, '').replace(/\.0+$/, ''));
+const text = (n: number | null | undefined) => (n == null ? '' : String(n));
+
 /**
- * Grants a route or amends its grant with a new version. The limits start empty, since any figure here would be
- * someone else's; an empty override inherits the route's own value, shown as the placeholder.
+ * What the form starts from on a route: the grant the project already holds there (an amendment starts from its open
+ * version), else on a payout route the platform's default caps, else nothing. Payin caps are optional and start open.
  */
-function GrantForm({ id, routes, reload }: { id: string; routes: Row[]; reload: () => void }) {
+function startingPoint(route: Row | undefined, held: Row | undefined): Grant {
+  if (!route) return EMPTY_GRANT;
+  const exp = route.currency_exponent ?? 0;
+  const from = held ?? (route.direction === 'disbursement' ? route.default_caps ?? {} : {});
+  return {
+    ...EMPTY_GRANT, route_id: route.id,
+    minimum_amount: typed(held?.minimum_amount, exp), maximum_amount: typed(held?.maximum_amount, exp),
+    count_24h: text(from.count_24h), value_24h: typed(from.value_24h, exp), count_30d: text(from.count_30d), value_30d: typed(from.value_30d, exp),
+    processing_fee_bps: text(held?.processing_fee_bps), platform_fee_bps: text(held?.platform_fee_bps),
+    processing_fee_bearer: held?.processing_fee_bearer ?? '', platform_fee_bearer: held?.platform_fee_bearer ?? '',
+  };
+}
+
+/**
+ * Grants a route or amends its grant with a new version (console spec 6.2), in three groups: amount limits, velocity caps,
+ * fee overrides. Amounts are typed in the route's currency and sent in minor units. A payout route needs all four caps and
+ * starts from the platform's defaults; a payin route's caps are optional, and an empty one is open. An empty override
+ * inherits the route's own value, shown as the placeholder.
+ */
+function GrantForm({ id, routes, held, reload }: { id: string; routes: Row[]; held: Row[]; reload: () => void }) {
   const t = useT();
   const { lang } = useSession();
   const [grant, setGrant] = useState(EMPTY_GRANT);
-  const set = (patch: Partial<typeof EMPTY_GRANT>) => setGrant((g) => ({ ...g, ...patch }));
+  const set = (patch: Partial<Grant>) => setGrant((g) => ({ ...g, ...patch }));
   const route = routes.find((r) => r.id === grant.route_id);
+  const exp: number = route?.currency_exponent ?? 0;
+  const currency: string = route?.currency_code ?? '';
+  const payout = route?.direction === 'disbursement';
+  const choose = (routeId: string) => {
+    const r = routes.find((x) => x.id === routeId);
+    setGrant({ ...startingPoint(r, held.find((h) => h.route_id === routeId)), route_id: routeId });
+  };
   const percent = (bps: number) => (bps / 100).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 2 });
   const inheritBps = (bps: number | null | undefined) => (route && bps != null ? t('grant.inherit_bps', { bps, pct: percent(bps) }) : t('grant.inherit'));
   const inheritBearer = (b: string | null | undefined) => (route && b ? t('grant.inherit_bearer', { bearer: t(`grant.bearer_${b}`) }) : t('grant.inherit'));
+  const inheritAmount = (minor: number | null | undefined) => (route && minor != null ? t('grant.inherit_amount', { figure: figureOf(minor, exp, lang) }) : t('grant.inherit'));
   const orNull = (v: string) => (v === '' ? null : Number(v));
+  const withCurrency = (label: string) => (currency ? `${label} (${currency})` : label);
+  const minor = (v: string, label: string) => {
+    if (v === '') return null;
+    const m = toMinor(v, exp);
+    if (m == null) throw new Error(t('grant.bad_amount', { field: label, currency }));
+    return m;
+  };
   const submit = async () => {
     const body = {
-      ...grant, count_24h: Number(grant.count_24h), value_24h: Number(grant.value_24h), count_30d: Number(grant.count_30d), value_30d: Number(grant.value_30d),
+      ...grant,
+      minimum_amount: minor(grant.minimum_amount, t('grant.minimum')), maximum_amount: minor(grant.maximum_amount, t('grant.maximum')),
+      count_24h: orNull(grant.count_24h), value_24h: minor(grant.value_24h, t('grant.max_value')), count_30d: orNull(grant.count_30d), value_30d: minor(grant.value_30d, t('grant.max_value')),
       processing_fee_bps: orNull(grant.processing_fee_bps), platform_fee_bps: orNull(grant.platform_fee_bps),
       processing_fee_bearer: grant.processing_fee_bearer || null, platform_fee_bearer: grant.platform_fee_bearer || null,
     };
@@ -263,23 +312,45 @@ function GrantForm({ id, routes, reload }: { id: string; routes: Row[]; reload: 
       throw x;
     }
   };
-  const limit = (key: 'count_24h' | 'value_24h' | 'count_30d' | 'value_30d') => (
-    <label>{t(`field.${key}`)}<input type="number" min={0} step={1} value={grant[key]} onChange={(e) => set({ [key]: e.target.value })} required /></label>
+  const amount = (key: 'minimum_amount' | 'maximum_amount', label: string, inherited: number | undefined) => (
+    <label>{withCurrency(label)}<input inputMode="decimal" placeholder={inheritAmount(inherited)} value={grant[key]} onChange={(e) => set({ [key]: e.target.value })} /></label>
+  );
+  const cap = (key: Cap, row: string, column: string) => (
+    <td><input aria-label={`${row}, ${column.toLowerCase()}${key.startsWith('value') && currency ? ` (${currency})` : ''}`} inputMode={key.startsWith('value') ? 'decimal' : 'numeric'}
+      placeholder={payout ? undefined : t('grant.open')} required={payout} value={grant[key]} onChange={(e) => set({ [key]: e.target.value })} /></td>
   );
   const bearer = (key: 'processing_fee_bearer' | 'platform_fee_bearer') => (
     <label>{t(`field.${key}`)}<select value={grant[key]} onChange={(e) => set({ [key]: e.target.value })}><option value="">{inheritBearer(route?.[key])}</option>{BEARERS.map((b) => <option key={b} value={b}>{t(`grant.bearer_${b}`)}</option>)}</select></label>
   );
+  const [h24, h30, rCount, rValue] = [t('grant.rolling_24h'), t('grant.rolling_30d'), t('grant.max_count'), t('grant.max_value')];
   return (
     <div style={{ marginTop: 12 }}>
       <h3>{t('grant.title')}</h3>
       <SubmitForm submitLabel={t('grant.submit')} onSubmit={submit}>
-        <label>{t('field.route_id')}<select value={grant.route_id} onChange={(e) => set({ route_id: e.target.value })} required><option value="">—</option>{routes.map((r) => <option key={r.id} value={r.id}>{r.country_code} · {r.payment_method_code} · {r.direction} · {r.currency_code}</option>)}</select></label>
-        <div className="row">{limit('count_24h')}{limit('value_24h')}{limit('count_30d')}{limit('value_30d')}</div>
-        <div className="row">
-          <label>{t('field.processing_fee_bps')}<input type="number" min={0} step={1} placeholder={inheritBps(route?.processing_fee_bps)} value={grant.processing_fee_bps} onChange={(e) => set({ processing_fee_bps: e.target.value })} /></label>
-          <label>{t('field.platform_fee_bps')}<input type="number" min={0} step={1} placeholder={inheritBps(route?.platform_fee_bps)} value={grant.platform_fee_bps} onChange={(e) => set({ platform_fee_bps: e.target.value })} /></label>
-          {bearer('processing_fee_bearer')}{bearer('platform_fee_bearer')}
-        </div>
+        <label>{t('field.route_id')}<select value={grant.route_id} onChange={(e) => choose(e.target.value)} required><option value="">—</option>{routes.map((r) => <option key={r.id} value={r.id}>{r.country_code} · {r.payment_method_code} · {r.direction} · {r.currency_code}</option>)}</select></label>
+        <fieldset>
+          <legend>{t('grant.amounts')}</legend>
+          <div className="row">{amount('minimum_amount', t('grant.minimum'), route?.minimum_amount)}{amount('maximum_amount', t('grant.maximum'), route?.maximum_amount)}</div>
+        </fieldset>
+        <fieldset>
+          <legend>{t('grant.caps')}</legend>
+          <table className="caps-grid">
+            <thead><tr><td /><th scope="col">{h24}</th><th scope="col">{h30}</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">{rCount}</th>{cap('count_24h', rCount, h24)}{cap('count_30d', rCount, h30)}</tr>
+              <tr><th scope="row">{withCurrency(rValue)}</th>{cap('value_24h', rValue, h24)}{cap('value_30d', rValue, h30)}</tr>
+            </tbody>
+          </table>
+          <p className="small muted">{t('grant.caps_rule')}</p>
+        </fieldset>
+        <fieldset>
+          <legend>{t('grant.fees')}</legend>
+          <div className="row">
+            <label>{t('field.processing_fee_bps')}<input type="number" min={0} step={1} placeholder={inheritBps(route?.processing_fee_bps)} value={grant.processing_fee_bps} onChange={(e) => set({ processing_fee_bps: e.target.value })} /></label>
+            <label>{t('field.platform_fee_bps')}<input type="number" min={0} step={1} placeholder={inheritBps(route?.platform_fee_bps)} value={grant.platform_fee_bps} onChange={(e) => set({ platform_fee_bps: e.target.value })} /></label>
+            {bearer('processing_fee_bearer')}{bearer('platform_fee_bearer')}
+          </div>
+        </fieldset>
         <label>{t('field.note')}<input value={grant.note} onChange={(e) => set({ note: e.target.value })} required /></label>
         <label className="row"><input type="checkbox" checked={grant.accept_shortfall} onChange={(e) => set({ accept_shortfall: e.target.checked })} /> {t('grant.accept_shortfall')}</label>
       </SubmitForm>
@@ -311,7 +382,6 @@ function ClientRoutes({ routes, waiting }: { routes: Row[]; waiting: boolean }) 
         { key: 'processing', label: t('cr.processing'), render: (r) => <>{percent(r.fees.processing_bps)} <span className="small muted">({t('ct.borne_by', { bearer: bearer(r.fees.processing_bearer) })})</span></> },
         { key: 'platform', label: t('cr.platform'), render: (r) => <>{percent(r.fees.platform_bps)} <span className="small muted">({t('ct.borne_by', { bearer: bearer(r.fees.platform_bearer) })})</span></> },
         { key: 'limits', label: t('cr.limits'), render: (r) => <><Amount minor={r.limits.minimum_amount} currency={r.currency} />–<Amount minor={r.limits.maximum_amount} currency={r.currency} /></> },
-        { key: 'velocity', label: t('cr.velocity'), render: (r) => `${r.limits.count_24h}/24h · ${r.limits.count_30d}/30d` },
       ]} />
     </div>
   );
@@ -326,7 +396,7 @@ function PlatformRoutes({ data, id, reload }: { data: Project; id: string; reloa
     <div className="card" id="entitlements">
       <h2>{t('pd.entitlements')}</h2>
       <DataTable<Row> prefix="ent_" rows={data.entitlements} {...entitlementList({ t, has, reload, id })} />
-      {has('projects.entitlements') && routes.data && <GrantForm id={id} routes={routes.data.routes} reload={reload} />}
+      {has('projects.entitlements') && routes.data && <GrantForm id={id} routes={routes.data.routes} held={data.entitlements} reload={reload} />}
     </div>
   );
 }

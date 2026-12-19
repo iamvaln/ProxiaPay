@@ -256,6 +256,25 @@ Issuing, promoting, deleting, and revoking each require a one-time code.
 
 Actions: grant a route; amend a grant, which opens a new version in the manner of section 7.2; deactivate a grant. Amending presents the current values and a comparison before committing, and the screen names the transactions currently in flight under the grant, since those complete under the terms they began with.
 
+The grant form arranges its fields under three headings, so each figure is read with its meaning beside it.
+
+*Amount limits* — the minimum and maximum for a single transaction, each labelled with the route's currency.
+
+*Velocity caps* — four ceilings on this project's traffic over the route, laid out as a grid of two measures by two windows:
+
+| | Rolling 24 hours | Rolling 30 days |
+|---|---|---|
+| **Maximum transactions** | a count | a count |
+| **Maximum total value** | an amount, with the route's currency | an amount, with the route's currency |
+
+A line beneath the grid states the rule: a transaction is refused once any ceiling set is reached, succeeded and in-flight transactions count towards a ceiling, and failed and expired ones release it. The value fields take the currency code and decimal places of the route once one is selected.
+
+The route's direction decides how the grid behaves, per section 3.4 of the functional specification. Selecting a disbursement route marks all four ceilings as required and fills them with the default caps of section 14.7 of the functional specification for the route's currency, ready to be adjusted to the project; a currency without a default value cap leaves those two fields empty and required. Selecting a collection route marks them as optional and leaves them empty, each showing *open* as its placeholder, and an empty ceiling is saved as open.
+
+A grant is refused with the field named where a disbursement ceiling is empty, where a ceiling is set below one, where a thirty-day ceiling is set below its twenty-four-hour counterpart, or where a twenty-four-hour value ceiling is set below the maximum transaction amount. In the entitlement list, an open ceiling reads *open* in place of a figure. Caps belong to the platform: a client account never sees them, on its routes or anywhere else, and the alerts a cap raises reach the platform's groups only.
+
+*Fee overrides* — the rate and the bearer of each fee, each showing *inherit* with the route's own value beside it until an override is entered.
+
 Granting a processing rate below what the route's provider is expected to charge warns before committing and names the shortfall per transaction, in the same manner as the route editor. A rate set here would otherwise place a route below cost without the route's own terms changing.
 
 **Notification endpoint** — the address the platform sends events to, whether a signing secret is set, and the recent delivery history with response codes. The secret is displayed once when generated and never again. Actions: set the address, regenerate the secret, replay a delivery.
@@ -423,7 +442,7 @@ Each alert carries a link to the operation that addresses it: funding a float ac
 
 ### 10.2 Health
 
-Each measure against its rolling baseline, with the period selectable: success rate per route, provider account and project; failure reasons by frequency; transactions entering the undetermined state; transactions reaching action-required and never completing; time to terminal state; notification deliveries failing per project; previews expiring unconfirmed per route.
+Each measure against its rolling baseline, with the period selectable: success rate per route, provider account and project; failure reasons by frequency; transactions entering the undetermined state; transactions reaching action-required and never completing; time to terminal state; notification deliveries failing per project; previews expiring unconfirmed per route; collection volume and value per project and route.
 
 A measure departing from its baseline is marked, and links to the transactions behind it, since the question that follows a rate is always which payments produced it.
 

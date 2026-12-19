@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { PlatformError } from '../common/errors';
+import { PlatformError, fieldInvalid } from '../common/errors';
 import { DB_TOKEN, type Db, type Tx } from '../db/database';
 import { AuditService } from '../audit/audit.service';
 import { computeFee, subtract } from '../money/money';
@@ -11,10 +11,11 @@ export const entitlementInputSchema = z.object({
   route_id: z.string().uuid(),
   minimum_amount: z.number().int().min(0).nullable().default(null),
   maximum_amount: z.number().int().min(0).nullable().default(null),
-  count_24h: z.number().int().min(0),
-  value_24h: z.number().int().min(0),
-  count_30d: z.number().int().min(0),
-  value_30d: z.number().int().min(0),
+  // A cap left empty is open; a disbursement route requires all four (checked in grantOrAmend, which knows the direction).
+  count_24h: z.number().int().min(1).nullable().default(null),
+  value_24h: z.number().int().min(1).nullable().default(null),
+  count_30d: z.number().int().min(1).nullable().default(null),
+  value_30d: z.number().int().min(1).nullable().default(null),
   processing_fee_bps: z.number().int().min(0).nullable().default(null),
   processing_fee_fixed: z.number().int().min(0).nullable().default(null),
   platform_fee_bps: z.number().int().min(0).nullable().default(null),
@@ -81,6 +82,7 @@ export class EntitlementService {
 
   /** `opts.tx` joins the caller's transaction; `opts.auditAction` replaces the grant/amend action name (the sandbox's automatic grants). */
   async grantOrAmend(projectId: string, input: EntitlementInput, actorId: string | null, opts: { tx?: Tx; auditAction?: string } = {}) {
+    await this.checkCaps(input);
     const warning = await this.shortfall(input.route_id, input.processing_fee_bps);
     if (warning && !input.accept_shortfall) throw new PlatformError('RULE_VIOLATION', 'The processing rate sits below the expected provider fee; accept the shortfall deliberately or correct the rate.', { details: { warning } });
     if ((input.processing_fee_bps == null) !== (input.processing_fee_fixed == null)) input.processing_fee_fixed = input.processing_fee_bps == null ? null : (input.processing_fee_fixed ?? 0);
@@ -98,6 +100,28 @@ export class EntitlementService {
       return { entitlement_id: ent.id, version_id: version.id, sequence: version.sequence, warning_accepted: warning ?? null };
     };
     return opts.tx ? run(opts.tx) : this.db.transaction().execute(run);
+  }
+
+  /**
+   * Velocity caps by direction (spec 3.4): all four required on a disbursement route, each optional on a collection
+   * route; a thirty-day cap never below its twenty-four-hour counterpart; a twenty-four-hour value cap never below
+   * the largest transaction the grant allows, so every cap set is one a transaction can reach.
+   */
+  private async checkCaps(input: EntitlementInput): Promise<void> {
+    const route = await this.db.selectFrom('route as r')
+      .innerJoin('route_version as rv', (j) => j.onRef('rv.route_id', '=', 'r.id').on('rv.valid_to', 'is', null))
+      .select(['r.direction', 'rv.maximum_amount']).where('r.id', '=', input.route_id).executeTakeFirst();
+    if (!route) throw new PlatformError('NOT_FOUND', 'No such route.');
+    if (route.direction === 'disbursement') {
+      for (const field of ['count_24h', 'value_24h', 'count_30d', 'value_30d'] as const) {
+        if (input[field] == null) throw fieldInvalid(field, 'A disbursement route needs all four caps.');
+      }
+    }
+    if (input.count_24h != null && input.count_30d != null && input.count_30d < input.count_24h) throw fieldInvalid('count_30d', 'The 30-day cap cannot be below the 24-hour cap.');
+    if (input.value_24h != null && input.value_30d != null && input.value_30d < input.value_24h) throw fieldInvalid('value_30d', 'The 30-day cap cannot be below the 24-hour cap.');
+    const routeMaximum = Number(route.maximum_amount);
+    const largest = input.maximum_amount != null ? Math.min(input.maximum_amount, routeMaximum) : routeMaximum;
+    if (input.value_24h != null && input.value_24h < largest) throw fieldInvalid('value_24h', 'The 24-hour value cap cannot be below the largest transaction this grant allows.');
   }
 
   /** An entitlement is reached through its own project only; another project's id answers as missing. */

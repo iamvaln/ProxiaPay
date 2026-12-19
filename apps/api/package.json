@@ -21,7 +21,8 @@
     "smoke": "node -r @swc-node/register src/cli/smoke.ts",
     "partner:house": "node -r @swc-node/register src/cli/house-partner.ts",
     "provider:probe": "node -r @swc-node/register src/cli/provider-probe.ts",
-    "fee:correct": "node -r @swc-node/register src/cli/fee-correction.ts"
+    "fee:correct": "node -r @swc-node/register src/cli/fee-correction.ts",
+    "route:maximum": "node -r @swc-node/register src/cli/route-maximum.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",

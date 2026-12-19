@@ -132,7 +132,7 @@ const momo = async () => t.db.selectFrom('route as r').innerJoin('route_version 
 async function override(projectId: string, adminId: string) {
   const rv = await momo();
   const terms = {
-    route_id: rv.route, minimum_amount: rv.minimum_amount + 50, maximum_amount: rv.maximum_amount - 1, count_24h: 7, value_24h: 70_000, count_30d: 70, value_30d: 700_000,
+    route_id: rv.route, minimum_amount: rv.minimum_amount + 50, maximum_amount: rv.maximum_amount - 1, count_24h: 7, value_24h: rv.maximum_amount, count_30d: 70, value_30d: rv.maximum_amount * 10,
     processing_fee_bps: 300, processing_fee_fixed: 0, platform_fee_bps: 50, platform_fee_fixed: 0, processing_fee_bearer: 'counterparty' as const, platform_fee_bearer: 'project' as const,
     note: 'Internal: negotiated against the provider cost', accept_shortfall: true,
   };
@@ -197,7 +197,7 @@ describe('client views', () => {
     expect(overridden).toEqual({
       country: 'CM', payment_method: 'MOMO', payment_method_name: expect.any(String), direction: 'collection', currency: 'XAF', active: true,
       fees: { processing_bps: 300, processing_fixed: 0, processing_bearer: 'counterparty', platform_bps: 50, platform_fixed: 0, platform_bearer: 'project' },
-      limits: { minimum_amount: terms.minimum_amount, maximum_amount: terms.maximum_amount, count_24h: 7, value_24h: 70_000, count_30d: 70, value_30d: 700_000 },
+      limits: { minimum_amount: terms.minimum_amount, maximum_amount: terms.maximum_amount },
     });
     // A grant without overrides inherits the route's terms: what the client is charged there.
     const inherited = routes.find((r) => r !== overridden)!;
@@ -210,6 +210,18 @@ describe('client views', () => {
     // A project with no open grant is waiting for ProxiaPay.
     const bare = await t.db.insertInto('project').values({ code: 'acme-bare', name: 'Bare', client_id: acme.id }).returning('id').executeTakeFirstOrThrow();
     expect(await controllers.projects().detail(bare.id, await clientRequest(owner, acme.id))).toMatchObject({ routes: [], waiting_for_routes: true, notification_endpoint: null });
+  });
+
+  it('a client never sees its caps', async () => {
+    const acme = await newClient('Acme');
+    const owner = await clientOwner(acme.id);
+    const project = await clientProject('acme-shop', acme.id);
+    await override(project.id, project.adminId);
+    const detail = await controllers.projects().detail(project.id, await clientRequest(owner, acme.id));
+    const routes = (detail as unknown as { routes: { limits: object }[] }).routes;
+    expect(routes.length).toBeGreaterThan(0);
+    for (const r of routes) expect(Object.keys(r.limits).sort()).toEqual(['maximum_amount', 'minimum_amount']);
+    expect(JSON.stringify(detail)).not.toMatch(/count_24h|value_24h|count_30d|value_30d/);
   });
 
   it('client home counts only the active client\'s projects', async () => {
