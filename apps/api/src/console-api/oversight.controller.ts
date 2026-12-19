@@ -149,7 +149,7 @@ export class OversightController {
   @Get('health')
   @RequirePermission('oversight.reports')
   async healthView() {
-    return { success_rates: { route: await this.health.successRates('route'), provider_account: await this.health.successRates('provider_account'), project: await this.health.successRates('project') }, failure_reasons: await this.health.failureReasons(), counters: await this.health.counters() };
+    return { success_rates: { route: await this.health.successRates('route'), provider_account: await this.health.successRates('provider_account'), project: await this.health.successRates('project') }, failure_reasons: await this.health.failureReasons(), counters: await this.health.counters(), collection_volume: await this.health.collectionVolumes() };
   }
 
   /** Reporting (console spec 10.3), read from the terms recorded on each transaction. */

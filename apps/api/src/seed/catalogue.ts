@@ -60,7 +60,7 @@ export const ROUTE_LIMITS: Record<string, { min: number; max: number }> = {
   XOF: { min: 100, max: 1_000_000 },
   GNF: { min: 1000, max: 20_000_000 },
   CDF: { min: 100_000, max: 500_000_000 }, // 1,000.00 to 5,000,000.00 CDF
-  USD: { min: 100, max: 500_000 }, // 1.00 to 5,000.00 USD
+  USD: { min: 100, max: 100_000 }, // 1.00 to 1,000.00 USD
 };
 
 /** Indicative terms pending the signed agreement: 2.5 % processing, 0 platform. */
@@ -113,4 +113,14 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   'rate_limit.requests_per_minute': 600,
   'api.request_rate_limit_per_minute': 600,
   'notification.max_attempts': 8,
+  /** A collection surge (spec 8.5): this many times the hourly baseline, on at least this many collections in the hour. */
+  'health.collection_surge_multiple': 3,
+  'health.collection_surge_min_count': 20,
+  /** What a new payout grant starts from, in each currency's minor units; never converted between currencies. */
+  'entitlement.default_disbursement_caps': {
+    count_24h: 200,
+    count_30d: 4000,
+    value_24h: { XAF: 2_000_000, XOF: 2_000_000, GNF: 30_000_000, CDF: 1_000_000_000, USD: 350_000 },
+    value_30d: { XAF: 40_000_000, XOF: 40_000_000, GNF: 600_000_000, CDF: 20_000_000_000, USD: 7_000_000 },
+  },
 };

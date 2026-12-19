@@ -66,7 +66,7 @@ GET /v1/settings
 ```
 
 It lists every route you hold with its currency (and decimal exponent), fees and
-who bears them, minimum and maximum, velocity caps, and `payer_action`. Build your
+who bears them, minimum and maximum, and `payer_action`. Build your
 payment screens from it. Send `If-None-Match` with the last `ETag`: a `304` is free.
 
 **Amounts are integers in minor units.** XAF has none: 1000 XAF is `1000`. USD has

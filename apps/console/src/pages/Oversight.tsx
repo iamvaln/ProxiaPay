@@ -123,6 +123,12 @@ function Health() {
     <div className="card"><h2>Success rate per route</h2>{table(data.success_rates.route, 'route')}</div>
     <div className="card"><h2>Success rate per provider account</h2>{table(data.success_rates.provider_account, 'provider_account')}</div>
     <div className="card"><h2>Success rate per project</h2>{table(data.success_rates.project, 'project')}</div>
+    <div className="card"><h2>Collection volume</h2><p className="small muted">Per project and payin route: the last hour against the hourly rate of the seven days before it. A surge is at least the minimum count and three times the baseline in count or value.</p>
+      {(data.collection_volume ?? []).length === 0 ? <Empty /> : <table><thead><tr><th>Project</th><th>Route</th><th className="num">Last hour</th><th className="num">Baseline per hour</th><th className="num">Value, last hour</th><th className="num">Value baseline per hour</th><th /></tr></thead>
+        <tbody>{[...data.collection_volume].sort((a: any, b: any) => Number(b.departed) - Number(a.departed) || b.recent_count - a.recent_count).map((m: any) => <tr key={`${m.project_id}:${m.route_id}`}>
+          <td>{m.project_code}</td><td className="small">{m.route_label}</td><td className={`num ${m.departed ? 'negative' : ''}`}>{m.recent_count}</td><td className="num muted">{Math.round(m.baseline_count_per_hour * 100) / 100}</td>
+          <td className="num"><Amount minor={m.recent_value} currency={m.currency} /></td><td className="num muted"><Amount minor={Math.round(m.baseline_value_per_hour)} currency={m.currency} /></td>
+          <td>{m.departed && <Link to={`/transactions?project=${m.project_id}&route=${m.route_id}`}>surge → transactions</Link>}</td></tr>)}</tbody></table>}</div>
     <div className="card"><h2>Failure reasons</h2>{data.failure_reasons.length === 0 ? <Empty /> : <table><thead><tr><th>Reason</th><th className="num">Last hour</th><th className="num">Baseline per hour</th></tr></thead><tbody>{data.failure_reasons.map((r: any) => <tr key={r.reason}><td>{r.reason}</td><td className="num">{r.recent}</td><td className="num muted">{r.baseline_per_hour}</td></tr>)}</tbody></table>}</div>
   </div>);
 }
