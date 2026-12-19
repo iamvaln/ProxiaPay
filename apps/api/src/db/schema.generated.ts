@@ -296,8 +296,8 @@ export interface Entitlement {
 
 export interface EntitlementVersion {
   active: Generated<boolean>;
-  count_24h: number;
-  count_30d: number;
+  count_24h: number | null;
+  count_30d: number | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
   entitlement_id: string;
@@ -314,8 +314,8 @@ export interface EntitlementVersion {
   sequence: number;
   valid_from: Generated<Timestamp>;
   valid_to: Timestamp | null;
-  value_24h: Int8;
-  value_30d: Int8;
+  value_24h: Int8 | null;
+  value_30d: Int8 | null;
 }
 
 export interface ExchangeRate {
