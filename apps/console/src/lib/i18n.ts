@@ -570,7 +570,7 @@ const STRINGS: Record<string, { en: string; fr: string }> = {
   'pl.f_amount_whole': { en: 'Enter a whole amount in {currency}.', fr: 'Saisissez un montant entier en {currency}.' },
   'pl.f_amount_invalid': { en: 'Enter an amount in {currency}, with at most {n} decimals.', fr: 'Saisissez un montant en {currency}, avec au plus {n} décimales.' },
   'pl.f_methods': { en: 'Payment methods', fr: 'Moyens de paiement' },
-  'pl.f_methods_none': { en: 'This project has no route a payer can use from a phone alone in this currency.', fr: 'Ce projet n’a aucune route qu’un payeur puisse utiliser depuis son seul téléphone dans cette devise.' },
+  'pl.f_methods_none': { en: 'You have no payment method that is eligible and active for payment links. Please contact the ProxiaPay team to activate one.', fr: 'Vous n’avez aucun moyen de paiement éligible et activé pour les liens de paiement. Veuillez contacter l’équipe ProxiaPay pour en activer.' },
   'pl.f_single_use': { en: 'Single use: the link closes once it has been paid', fr: 'Usage unique : le lien se ferme une fois payé' },
   'pl.f_expires': { en: 'Expires', fr: 'Expire le' },
   'pl.f_brand': { en: 'Brand of this link', fr: 'Marque de ce lien' },

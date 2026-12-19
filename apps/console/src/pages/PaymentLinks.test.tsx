@@ -140,11 +140,14 @@ describe('the payment links tab', () => {
     expect((await row('Euro')).textContent).not.toMatch(/12\.50|1,250|25\.00/);
   });
 
-  it('no amount can be typed for a currency with no route loaded', async () => {
+  it('with no method usable for a link, says whom to contact instead of showing a form', async () => {
     server(OWNER, { routes: [] });
     project('links');
-    const form = within(await waitFor(() => { const el = document.getElementById('new-link'); if (!el) throw new Error('no form'); return el; }));
-    expect((form.getByRole('spinbutton') as HTMLInputElement).disabled).toBe(true);
+    const card = within(await waitFor(() => { const el = document.getElementById('new-link'); if (!el) throw new Error('no card'); return el; }));
+    expect(card.getByText('You have no payment method that is eligible and active for payment links. Please contact the ProxiaPay team to activate one.')).toBeTruthy();
+    expect(card.queryByRole('textbox')).toBeNull();
+    expect(card.queryByRole('spinbutton')).toBeNull();
+    expect(card.queryByRole('button', { name: 'Create the link' })).toBeNull();
   });
 
   it('shows when each link was last paid', async () => {

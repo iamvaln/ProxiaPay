@@ -125,6 +125,15 @@ function CreateForm({ id, name, routes, exponents, brand, reload }: { id: string
     setForm({ ...form, title: '', description: '', amount: '', minimum: '', expires: '' }); setPicked([]); reload();
     return made.url ? t('pl.created', { url: made.url }) : t('pl.created_no_url');
   };
+  // Nothing to offer a payer: the form would only collect a title for nothing, so it says whom to ask instead.
+  if (routes.length === 0) {
+    return (
+      <div className="card" id="new-link">
+        <h2>{t('pl.new')}</h2>
+        <p className="muted">{t('pl.f_methods_none')}</p>
+      </div>
+    );
+  }
   return (
     <div className="card" id="new-link">
       <h2>{t('pl.new')}</h2>
@@ -142,7 +151,6 @@ function CreateForm({ id, name, routes, exponents, brand, reload }: { id: string
           : <label>{t('pl.f_minimum', { currency: form.currency })}<input type="number" min={0} step={step} disabled={exp === undefined} value={form.minimum} onChange={(e) => set({ minimum: e.target.value })} /></label>}
         <fieldset>
           <legend>{t('pl.f_methods')}</legend>
-          {here.length === 0 && <p className="small muted">{t('pl.f_methods_none')}</p>}
           {countries.map((c) => (
             <div key={c} className="row">
               <b>{c}</b>
