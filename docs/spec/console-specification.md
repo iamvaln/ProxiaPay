@@ -269,7 +269,7 @@ The grant form arranges its fields under three headings, so each figure is read 
 
 A line beneath the grid states the rule: a transaction is refused once any ceiling set is reached, succeeded and in-flight transactions count towards a ceiling, and failed and expired ones release it. The value fields take the currency code and decimal places of the route once one is selected.
 
-The route's direction decides how the grid behaves, per section 3.4 of the functional specification. Selecting a disbursement route marks all four ceilings as required and fills them with the default caps of section 14.7 of the functional specification, ready to be adjusted to the project. Selecting a collection route marks them as optional and leaves them empty, each showing *open* as its placeholder, and an empty ceiling is saved as open.
+The route's direction decides how the grid behaves, per section 3.4 of the functional specification. Selecting a disbursement route marks all four ceilings as required and fills them with the default caps of section 14.7 of the functional specification for the route's currency, ready to be adjusted to the project; a currency without a default value cap leaves those two fields empty and required. Selecting a collection route marks them as optional and leaves them empty, each showing *open* as its placeholder, and an empty ceiling is saved as open.
 
 A grant is refused with the field named where a disbursement ceiling is empty, where a ceiling is set below one, where a thirty-day ceiling is set below its twenty-four-hour counterpart, or where a twenty-four-hour value ceiling is set below the maximum transaction amount. In the entitlement list, an open ceiling reads *open* in place of a figure.
 

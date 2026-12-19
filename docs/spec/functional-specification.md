@@ -192,7 +192,7 @@ A project gains access to a route through an explicit grant. An **entitlement** 
 
 Velocity caps bound the damage from compromised credentials or a defect in a project, and belong in place from the first day rather than added after an incident. Rolling windows avoid both a midnight cliff and an argument over which timezone governs. Succeeded and in-flight transactions consume a cap, and failed and expired transactions release it.
 
-Direction decides how the caps apply. On a disbursement route all four are required, since each bounds money leaving the platform, and a new grant starts from the default caps of section 14.7, which the administrator adjusts to the project. On a collection route each cap is optional: one left empty leaves that measure open, so a strong sales day completes in full, and the collection volume measure of section 8.5 is what brings an abnormal surge to someone's attention.
+Direction decides how the caps apply. On a disbursement route all four are required, since each bounds money leaving the platform, and a new grant starts from the default caps of section 14.7 for the route's currency, which the administrator adjusts to the project. A currency with no default value cap starts with its value caps empty, to be entered by hand; the platform never converts one currency's default into another's. On a collection route each cap is optional: one left empty leaves that measure open, so a strong sales day completes in full, and the collection volume measure of section 8.5 is what brings an abnormal surge to someone's attention.
 
 A cap that is set is a whole number of at least one. Each thirty-day cap is at least its twenty-four-hour counterpart, and a twenty-four-hour value cap is at least the entitlement's maximum transaction amount, so every cap set is one a transaction can actually reach.
 
@@ -1296,8 +1296,8 @@ Every value is configurable, and those governing float cover and margin warrant 
 | Preview alert | 5 previews expiring unconfirmed on one identifier within an hour | A payer who saw a price five times and never paid is a signal about the route |
 | Cashout second approval | Above 500,000 XAF | Requiring it on every cashout is defensible while volumes are low |
 | Adjustment second approval | Above 100,000 XAF | Lower than cashouts, since an adjustment corrects the record rather than moving funds outward |
-| Default disbursement caps, 24 hours | 200 transactions and 2,000,000 XAF | Bounds what a compromised credential can send out in a day on one route, at an assumed average payout of 10,000 XAF |
-| Default disbursement caps, 30 days | 4,000 transactions and 40,000,000 XAF | Twenty times the daily caps, leaving room for peak days while holding the month well below a full run of them |
+| Default disbursement caps, 24 hours | 200 transactions, and a value per currency: 2,000,000 XAF; 2,000,000 XOF; 30,000,000 GNF; 10,000,000 CDF; 3,500 USD | Bounds what a compromised credential can send out in a day on one route, at an assumed average payout of 10,000 XAF; the other currencies carry the same amount at rounded December 2026 rates |
+| Default disbursement caps, 30 days | 4,000 transactions, and a value per currency: 40,000,000 XAF; 40,000,000 XOF; 600,000,000 GNF; 200,000,000 CDF; 70,000 USD | Twenty times the daily caps, leaving room for peak days while holding the month well below a full run of them |
 | Float cover target | 7 days | Topping up a provider wallet runs through a bank and takes time |
 | Float cover minimum | 3 days | Leaves room to fund before a route stops serving |
 | Circuit breaker | 5 failures in 5 minutes marks degraded; a successful probe every 2 minutes restores | Distinguishes a provider incident from isolated failures |
