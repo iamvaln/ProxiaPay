@@ -100,7 +100,7 @@ export class RouteService {
     return { changes, warnings, in_flight: rows[0]!.n };
   }
 
-  async openVersion(tx: Tx, routeId: string, input: RouteVersionInput, actorId: string, opts: { requireFeePermission: boolean; hasFeePermission: boolean }) {
+  async openVersion(tx: Tx, routeId: string, input: RouteVersionInput, actorId: string, opts: { requireFeePermission: boolean; hasFeePermission: boolean; context?: Record<string, unknown> }) {
     const cmp = await this.compare(routeId, input);
     const feeChanged = Object.keys(cmp.changes).some((k) => k.includes('fee'));
     if (opts.requireFeePermission && feeChanged && !opts.hasFeePermission) throw new PlatformError('PERMISSION_DENIED', 'Changing fee terms requires the permission "routes.set_fees".', { details: { permission: 'routes.set_fees' } });
@@ -113,7 +113,7 @@ export class RouteService {
     void accept_shortfall;
     const version = await tx.insertInto('route_version').values({ ...values, route_id: routeId, sequence: (current?.sequence ?? 0) + 1, created_by: actorId, note, fingerprint: routeVersionFingerprint(values), rate_change_set_id: rate_change_set_id ?? null }).returning(['id', 'sequence']).executeTakeFirstOrThrow();
     await tx.insertInto('route_binding').values(bindings.map((b, i) => ({ ...b, route_version_id: version.id, priority: i + 1 }))).execute();
-    await this.audit.record(tx, { actorId, action: 'route.open_version', subjectType: 'route', subjectId: routeId, prior: current ? { version: current.id, sequence: current.sequence } : null, next: { version: version.id, sequence: version.sequence, changes: cmp.changes, note } });
+    await this.audit.record(tx, { actorId, action: 'route.open_version', subjectType: 'route', subjectId: routeId, prior: current ? { version: current.id, sequence: current.sequence } : null, next: { version: version.id, sequence: version.sequence, changes: cmp.changes, note }, context: opts.context ?? null });
     return { version_id: version.id, sequence: version.sequence, changes: cmp.changes, warnings_accepted: cmp.warnings };
   }
 }

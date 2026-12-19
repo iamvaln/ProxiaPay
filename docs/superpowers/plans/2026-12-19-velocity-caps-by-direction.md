@@ -49,7 +49,7 @@
 ### Task 1: Nullable caps and the grant rules
 
 **Files:**
-- Create: `apps/api/migrations/0006_velocity_caps_by_direction.sql`
+- Create: `apps/api/migrations/0007_velocity_caps_by_direction.sql`
 - Modify: `apps/api/src/db/schema.generated.ts` (the four columns become `number | null` / `Int8 | null`)
 - Modify: `apps/api/src/console-api/entitlement.service.ts` (schema lines 14–17; `grantOrAmend` at line 83)
 - Test: `apps/api/src/console-api/entitlement-caps.test.ts` (new)
@@ -83,7 +83,7 @@ For each of `count_24h`, `value_24h`, `count_30d`, `value_30d` on `entitlement_v
 - [ ] **Step 6: Commit**
 
 ```bash
-git add apps/api/migrations/0006_velocity_caps_by_direction.sql apps/api/src/db/schema.generated.ts apps/api/src/console-api/entitlement.service.ts apps/api/src/console-api/entitlement-caps.test.ts
+git add apps/api/migrations/0007_velocity_caps_by_direction.sql apps/api/src/db/schema.generated.ts apps/api/src/console-api/entitlement.service.ts apps/api/src/console-api/entitlement-caps.test.ts
 git commit -m "Velocity caps: required on payouts, optional on payins, each at least one"
 ```
 

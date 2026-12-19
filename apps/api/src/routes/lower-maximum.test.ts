@@ -25,6 +25,7 @@ beforeEach(async () => {
 
 const run = (apply: boolean) => lowerRouteMaximum(t.db, new RouteService(t.db, t.app.get(AuditService), t.app.get(SettingsService)), {
   currency: 'USD', maximum: 100_000, actorEmail: actor.email, note: 'USD routes allow 1,000.00 a transaction', apply,
+  context: { channel: 'cli', script: 'route-maximum', declared: { os_user: 'deploy' } },
 });
 const open = () => t.db.selectFrom('route_version as v').innerJoin('route as r', 'r.id', 'v.route_id').selectAll('v').select('r.currency_code')
   .where('v.valid_to', 'is', null).execute();
@@ -57,9 +58,11 @@ describe('lowering a route maximum on an existing environment', () => {
     }
     // Other currencies are untouched.
     for (const v of after.filter((x) => x.currency_code !== 'USD')) expect(v).toEqual(before.find((b) => b.id === v.id));
-    const audits = await t.db.selectFrom('audit_record').select(['actor_id', 'action']).where('action', '=', 'route.open_version').execute();
+    const audits = await t.db.selectFrom('audit_record').select(['actor_id', 'action', 'context']).where('action', '=', 'route.open_version').execute();
     expect(audits).toHaveLength(plan.length);
     expect(audits.every((a) => a.actor_id === actor.id)).toBe(true);
+    // The run says how it was made, as every CLI run on the host does.
+    for (const a of audits) expect(a.context).toEqual({ channel: 'cli', script: 'route-maximum', declared: { os_user: 'deploy' } });
   });
 
   it('a second run finds nothing to do', async () => {

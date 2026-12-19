@@ -1,5 +1,6 @@
 import type { Db } from '../db/database';
 import type { RouteService, RouteVersionInput } from '../console-api/route.service';
+import type { CliContext } from '../cli/cli-context';
 
 export interface LoweredRoute { route_id: string; route: string; from: number; to: number; applied: boolean; sequence?: number }
 
@@ -9,7 +10,7 @@ export interface LoweredRoute { route_id: string; route: string; from: number; t
  * the maximum and its bindings copied unchanged, audited to a named platform administrator. Without `apply` it only says
  * what it would do. A route already at or below the maximum is left alone, so a second run does nothing.
  */
-export async function lowerRouteMaximum(db: Db, routes: RouteService, opts: { currency: string; maximum: number; actorEmail: string; note: string; apply: boolean }): Promise<LoweredRoute[]> {
+export async function lowerRouteMaximum(db: Db, routes: RouteService, opts: { currency: string; maximum: number; actorEmail: string; note: string; apply: boolean; context?: CliContext }): Promise<LoweredRoute[]> {
   const actor = await db.selectFrom('administrator').select('id').where('email', '=', opts.actorEmail).where('kind', '=', 'platform').where('status', '=', 'active').executeTakeFirst();
   if (!actor) throw new Error(`${opts.actorEmail} is not an active platform administrator`);
   const above = await db.selectFrom('route as r')
@@ -36,7 +37,7 @@ export async function lowerRouteMaximum(db: Db, routes: RouteService, opts: { cu
         // The fees are copied unchanged: a shortfall the current version carries was accepted when it was opened.
         accept_shortfall: true,
       };
-      const opened = await db.transaction().execute((tx) => routes.openVersion(tx, v.route_id, input, actor.id, { requireFeePermission: false, hasFeePermission: true }));
+      const opened = await db.transaction().execute((tx) => routes.openVersion(tx, v.route_id, input, actor.id, { requireFeePermission: false, hasFeePermission: true, context: opts.context as Record<string, unknown> | undefined }));
       Object.assign(lowered, { applied: true, sequence: opened.sequence });
     }
     result.push(lowered);

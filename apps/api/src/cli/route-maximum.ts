@@ -7,6 +7,7 @@ import { AuditService } from '../audit/audit.service';
 import { SettingsService } from '../settings/settings.service';
 import { RouteService } from '../console-api/route.service';
 import { lowerRouteMaximum } from '../routes/lower-maximum';
+import { cliContext } from './cli-context';
 
 /**
  * Lowers the per-transaction maximum of a currency's existing routes, one new route version each, as the console would.
@@ -30,7 +31,7 @@ async function main() {
   const db = app.get<Db>(DB_TOKEN);
   try {
     const routes = new RouteService(db, app.get(AuditService), app.get(SettingsService));
-    const result = await lowerRouteMaximum(db, routes, { currency: args.currency, maximum, actorEmail: args.actor, note: args.note, apply });
+    const result = await lowerRouteMaximum(db, routes, { currency: args.currency, maximum, actorEmail: args.actor, note: args.note, apply, context: cliContext('route-maximum') });
     if (result.length === 0) console.log(`nothing to do: no ${args.currency} route allows more than ${maximum}`);
     for (const r of result) console.log(`${r.applied ? 'opened' : 'would open'} ${r.route}: maximum ${r.from} -> ${r.to}${r.sequence ? ` (version #${r.sequence})` : ''}`);
     if (!apply && result.length) console.log('dry run: nothing changed; add --apply to open these versions');
