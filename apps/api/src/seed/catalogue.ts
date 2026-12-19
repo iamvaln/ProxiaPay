@@ -113,4 +113,11 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   'rate_limit.requests_per_minute': 600,
   'api.request_rate_limit_per_minute': 600,
   'notification.max_attempts': 8,
+  /** What a new payout grant starts from, in each currency's minor units; never converted between currencies. */
+  'entitlement.default_disbursement_caps': {
+    count_24h: 200,
+    count_30d: 4000,
+    value_24h: { XAF: 2_000_000, XOF: 2_000_000, GNF: 30_000_000, CDF: 1_000_000_000, USD: 350_000 },
+    value_30d: { XAF: 40_000_000, XOF: 40_000_000, GNF: 600_000_000, CDF: 20_000_000_000, USD: 7_000_000 },
+  },
 };

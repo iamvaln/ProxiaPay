@@ -1,3 +1,4 @@
+import { SettingsService } from '../settings/settings.service';
 import { RouteService } from '../console-api/route.service';
 import { AuditService } from '../audit/audit.service';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -275,7 +276,7 @@ describe('disbursement', () => {
     const route = await t.db.selectFrom('route').select('id').where('country_code', '=', 'CM').where('payment_method_code', '=', 'MOMO').where('direction', '=', 'disbursement').executeTakeFirstOrThrow();
     const admin = await t.admin();
     const pa = await providerAccount();
-    const routes = new RouteService(t.db, t.app.get(AuditService));
+    const routes = new RouteService(t.db, t.app.get(AuditService), t.app.get(SettingsService));
     await t.db.transaction().execute((tx) => routes.openVersion(tx, route.id, {
       processing_fee_bps: 250, processing_fee_fixed: 0, processing_fee_floor: null, processing_fee_ceiling: null, platform_fee_bps: 0, platform_fee_fixed: 0, platform_fee_floor: null, platform_fee_ceiling: null,
       processing_fee_bearer: 'counterparty', platform_fee_bearer: 'counterparty', minimum_amount: 100, maximum_amount: 1_000_000,
@@ -297,7 +298,7 @@ describe('disbursement', () => {
     const first = await providerAccount();
     const second = (await t.db.insertInto('provider_account').values({ provider_code: 'simulator', name: 'Simulator (second)', base_url: 'simulator://second' }).returning('id').executeTakeFirstOrThrow()).id;
     const route = await t.db.selectFrom('route').select('id').where('country_code', '=', 'CM').where('payment_method_code', '=', 'MOMO').where('direction', '=', 'disbursement').executeTakeFirstOrThrow();
-    const routes = new RouteService(t.db, t.app.get(AuditService));
+    const routes = new RouteService(t.db, t.app.get(AuditService), t.app.get(SettingsService));
     await t.db.transaction().execute((tx) => routes.openVersion(tx, route.id, {
       processing_fee_bps: 250, processing_fee_fixed: 0, processing_fee_floor: null, processing_fee_ceiling: null, platform_fee_bps: 0, platform_fee_fixed: 0, platform_fee_floor: null, platform_fee_ceiling: null,
       processing_fee_bearer: 'counterparty', platform_fee_bearer: 'counterparty', minimum_amount: 100, maximum_amount: 1_000_000,
