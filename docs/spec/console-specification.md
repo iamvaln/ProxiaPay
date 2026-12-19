@@ -271,7 +271,7 @@ A line beneath the grid states the rule: a transaction is refused once any ceili
 
 The route's direction decides how the grid behaves, per section 3.4 of the functional specification. Selecting a disbursement route marks all four ceilings as required and fills them with the default caps of section 14.7 of the functional specification for the route's currency, ready to be adjusted to the project; a currency without a default value cap leaves those two fields empty and required. Selecting a collection route marks them as optional and leaves them empty, each showing *open* as its placeholder, and an empty ceiling is saved as open.
 
-A grant is refused with the field named where a disbursement ceiling is empty, where a ceiling is set below one, where a thirty-day ceiling is set below its twenty-four-hour counterpart, or where a twenty-four-hour value ceiling is set below the maximum transaction amount. In the entitlement list, an open ceiling reads *open* in place of a figure.
+A grant is refused with the field named where a disbursement ceiling is empty, where a ceiling is set below one, where a thirty-day ceiling is set below its twenty-four-hour counterpart, or where a twenty-four-hour value ceiling is set below the maximum transaction amount. In the entitlement list, an open ceiling reads *open* in place of a figure. Caps belong to the platform: a client account never sees them, on its routes or anywhere else, and the alerts a cap raises reach the platform's groups only.
 
 *Fee overrides* — the rate and the bearer of each fee, each showing *inherit* with the route's own value beside it until an override is entered.
 
