@@ -22,7 +22,8 @@
     "partner:house": "node -r @swc-node/register src/cli/house-partner.ts",
     "provider:probe": "node -r @swc-node/register src/cli/provider-probe.ts",
     "fee:correct": "node -r @swc-node/register src/cli/fee-correction.ts",
-    "route:maximum": "node -r @swc-node/register src/cli/route-maximum.ts"
+    "route:maximum": "node -r @swc-node/register src/cli/route-maximum.ts",
+    "entitlement:amend": "node -r @swc-node/register src/cli/entitlement-amend.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",
