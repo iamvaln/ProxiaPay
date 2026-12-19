@@ -10,7 +10,7 @@ import { countryList, routeList, decidesCountry } from './Configuration';
 import { balanceRows, floatAccountList, projectBalanceList } from './Treasury';
 import { entitlementList, originList } from './ProjectDetail';
 import { approvalList } from './Approvals';
-import { administratorList, roleList } from './Oversight';
+import { administratorList, auditList, roleList } from './Oversight';
 
 const fr = (k: string, v?: Record<string, string | number>) => translate('fr', k, v);
 const wrap = (el: React.ReactNode) => html(<MemoryRouter>{el}</MemoryRouter>);
@@ -242,6 +242,31 @@ describe('administrators and roles', () => {
     const client = { id: 'rc', name: 'Client owner', description: 'Owns', seeded: true, kind: 'client', permissions: ['projects.create_own'], administrators: [] };
     expect(rc.actions!.filter((a) => !a.when || a.when(client))).toEqual([]);
     expect(rc.actions!.filter((a) => !a.when || a.when({ ...client, kind: 'platform' }))).toHaveLength(1);
+  });
+});
+
+describe('the audit trail', () => {
+  const record = (o: Record<string, unknown> = {}) => ({ id: 1, occurred_at: '2026-12-19T08:00:00Z', actor_id: 'v', actor_name: 'Valentine', action: 'administrator.create', subject_type: 'administrator', subject_id: 'f', prior_state: null, new_state: { name: 'Franck' }, approver_name: null, context: null, ...o });
+  const cfg = auditList({ t: fr, admins: [] });
+  const cell = (r: Record<string, unknown>, key: string) => wrap(<>{cfg.columns.find((c) => c.key === key)!.render(r)}</>);
+  const cli = { channel: 'cli', script: 'create-admin', release: 'v1.2.1', os_user: 'deploy', ssh_client_ip: '41.202.10.20', ssh_client_port: 51234 };
+
+  it('says a change made from the console came from the console', () => {
+    expect(wrap(<>{cfg.summary!(record())}</>)).toContain('Console');
+    expect(cell(record(), 'actor')).toBe('Valentine');
+  });
+  it('shows where a CLI run came from: script, release, account on the host and SSH address', () => {
+    const out = wrap(<>{cfg.summary!(record({ context: cli }))}</>);
+    for (const s of ['Origine', 'Terminal du serveur', 'create-admin', 'v1.2.1', 'deploy', '41.202.10.20:51234']) expect(out).toContain(s);
+    expect(cell(record({ context: cli }), 'actor')).toContain('Valentine');
+    expect(cell(record({ context: cli }), 'actor')).toContain('terminal');
+  });
+  it('names the first administrator as such, with no actor but the terminal rather than the system', () => {
+    const first = record({ actor_id: null, actor_name: null, context: { ...cli, bootstrap: true } });
+    expect(wrap(<>{cfg.summary!(first)}</>)).toContain('premier administrateur');
+    expect(cell(first, 'actor')).toContain('terminal');
+    expect(cell(first, 'actor')).not.toContain('système');
+    expect(cell(record({ actor_id: null, actor_name: null }), 'actor')).toContain('système');
   });
 });
 

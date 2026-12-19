@@ -275,13 +275,18 @@ export function Roles() {
 export function auditList({ t, admins }: { t: Tr; admins: { id: string; name: string }[] }): Lists {
   const columns: Column<Row>[] = [
     { key: 'when', label: t('col.when'), sortKey: 'when', render: (r) => <When value={r.occurred_at} /> },
-    { key: 'actor', label: t('col.actor'), render: (r) => r.actor_name ?? <span className="muted">{t('l.system')}</span> },
+    { key: 'actor', label: t('col.actor'), render: (r) => <>{r.actor_name ?? (r.context?.channel === 'cli' ? null : <span className="muted">{t('l.system')}</span>)}{r.context?.channel === 'cli' && <span className="small muted">{r.actor_name ? ' · ' : ''}{t('l.via_terminal')}</span>}</> },
     { key: 'action', label: t('col.action'), render: (r) => r.action },
     { key: 'subject', label: t('col.subject'), render: (r) => <span className="small">{r.subject_type} {r.subject_id}</span> },
   ];
+  // A console change is identified by its session; a CLI run on the host says what it could of itself (cli-context.ts on the API).
+  const origin = (c: Row['context']) => c?.channel === 'cli'
+    ? <span className="small">{t('l.origin_terminal')} — <code>{c.script}</code>{c.release ? ` · ${c.release}` : ''}{c.os_user ? ` · ${t('l.origin_account', { user: c.os_user })}` : ''}{c.ssh_client_ip ? ` · ${t('l.origin_ssh', { from: c.ssh_client_port ? `${c.ssh_client_ip}:${c.ssh_client_port}` : c.ssh_client_ip })}` : ''}{c.bootstrap ? ` · ${t('l.origin_bootstrap')}` : ''}</span>
+    : t('l.origin_console');
   const diff = (v: unknown) => <pre className="small" style={{ maxWidth: 360, maxHeight: 160 }}>{v ? JSON.stringify(v, null, 1) : '—'}</pre>;
   const summary = (r: Row) => (
     <SummaryGrid items={[
+      { label: t('l.origin'), value: origin(r.context) },
       { label: t('l.before'), value: diff(r.prior_state) },
       { label: t('l.after'), value: diff(r.new_state) },
       { label: t('l.approver'), value: r.approver_name ?? '—' },
