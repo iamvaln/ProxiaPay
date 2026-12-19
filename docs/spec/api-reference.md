@@ -523,6 +523,8 @@ This is what the project may currently do, and it is the source a product builds
 
 The rates returned are this project's. A route's terms are its default, and a project may be quoted its own rate on either fee, so two products reading this endpoint for the same route can legitimately receive different figures.
 
+Each `velocity` value is the ceiling this project holds on the route over that rolling window, as a count of transactions or a total in minor units. On a disbursement route all four are always present. On a collection route a value may be `null`, meaning that measure is open for this project.
+
 The response carries `ETag`. A request with `If-None-Match` returns `304` where nothing has changed, so polling is inexpensive. The `fingerprint` is the same value in the body, for clients that would rather compare it themselves.
 
 ### 5.9 Retrieve balances

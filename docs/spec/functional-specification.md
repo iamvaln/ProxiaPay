@@ -184,13 +184,17 @@ Expected terms begin as indicative, taken from a commercial proposal, and become
 A project gains access to a route through an explicit grant. An **entitlement** is versioned in the same append-only manner and carries:
 
 - Minimum and maximum transaction amounts for this project on this route
-- Velocity caps on count and on value, over rolling windows of twenty-four hours and thirty days
+- Velocity caps on count and on value, over rolling windows of twenty-four hours and thirty days, required on a disbursement route and optional on a collection route
 - Optional processing fee terms overriding the route's, left empty to inherit them
 - Optional platform fee terms overriding the route's, left empty to inherit them
 - An optional bearer for each of the two fees, overriding the route's, left empty to inherit it
 - An active flag
 
 Velocity caps bound the damage from compromised credentials or a defect in a project, and belong in place from the first day rather than added after an incident. Rolling windows avoid both a midnight cliff and an argument over which timezone governs. Succeeded and in-flight transactions consume a cap, and failed and expired transactions release it.
+
+Direction decides how the caps apply. On a disbursement route all four are required, since each bounds money leaving the platform, and a new grant starts from the default caps of section 14.7, which the administrator adjusts to the project. On a collection route each cap is optional: one left empty leaves that measure open, so a strong sales day completes in full, and the collection volume measure of section 8.5 is what brings an abnormal surge to someone's attention.
+
+A cap that is set is a whole number of at least one. Each thirty-day cap is at least its twenty-four-hour counterpart, and a twenty-four-hour value cap is at least the entitlement's maximum transaction amount, so every cap set is one a transaction can actually reach.
 
 Products differ in where their economics sit. One whose customers receive funds and withdraw them charges on the withdrawal; one whose customers buy goods charges on the payment. A single rate across every product would therefore serve some badly, and everything a project is quoted may differ from the route's own terms: either rate, either bearer, or any combination. A high-volume product may hold a lower processing rate, a product being encouraged onto the platform may hold a platform rate of zero, and a product running a promotion may absorb a fee its neighbours pass on. What a provider charges stays outside this, since it is a cost the platform carries rather than a rate a project is quoted.
 
@@ -793,6 +797,7 @@ Monitored continuously, each against a rolling baseline drawn from that measure'
 - Time to terminal state
 - Notification deliveries failing to a project, which means outcomes are being recorded and never received
 - Previews expiring unconfirmed across a route rather than per payer
+- Collection volume and value per project and route, where a surge well beyond the baseline is how a compromised credential or a looping project presents on a route holding open caps
 
 Departures from baseline raise an alert naming the dimension that moved. A route whose success rate falls by a third is a defect somewhere, and finding it before customers report it is the difference between an incident and a complaint.
 
@@ -1084,7 +1089,7 @@ Entities described as versioned follow one pattern: a stable parent row holding 
 
 **Entitlement** — project, route. Unique across the pair.
 
-**Entitlement version** — entitlement, sequence, minimum and maximum amount, velocity caps on count and value over each window, optional processing fee terms override, optional platform fee terms override, optional processing fee bearer override, optional platform fee bearer override, active flag, validity dates, author, note.
+**Entitlement version** — entitlement, sequence, minimum and maximum amount, velocity caps on count and value over each window, each optional on a collection route, optional processing fee terms override, optional platform fee terms override, optional processing fee bearer override, optional platform fee bearer override, active flag, validity dates, author, note.
 
 ### 13.6 Previews and transactions
 
@@ -1291,6 +1296,8 @@ Every value is configurable, and those governing float cover and margin warrant 
 | Preview alert | 5 previews expiring unconfirmed on one identifier within an hour | A payer who saw a price five times and never paid is a signal about the route |
 | Cashout second approval | Above 500,000 XAF | Requiring it on every cashout is defensible while volumes are low |
 | Adjustment second approval | Above 100,000 XAF | Lower than cashouts, since an adjustment corrects the record rather than moving funds outward |
+| Default disbursement caps, 24 hours | 200 transactions and 2,000,000 XAF | Bounds what a compromised credential can send out in a day on one route, at an assumed average payout of 10,000 XAF |
+| Default disbursement caps, 30 days | 4,000 transactions and 40,000,000 XAF | Twenty times the daily caps, leaving room for peak days while holding the month well below a full run of them |
 | Float cover target | 7 days | Topping up a provider wallet runs through a bank and takes time |
 | Float cover minimum | 3 days | Leaves room to fund before a route stops serving |
 | Circuit breaker | 5 failures in 5 minutes marks degraded; a successful probe every 2 minutes restores | Distinguishes a provider incident from isolated failures |
